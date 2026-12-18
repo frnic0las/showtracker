@@ -37,8 +37,8 @@ export async function middleware(request: NextRequest) {
   // which cannot set cookies themselves. `getClaims()` verifies the JWT
   // locally against the cached JWKS (the project signs with ES256), so it
   // costs no Auth server round-trip, unlike `getUser()`.
-  const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims.sub);
+  const { data, error } = await supabase.auth.getClaims();
+  const isAuthenticated = !error && Boolean(data?.claims.sub);
 
   const publicPaths = ['/login'];
   const isPublicPath = publicPaths.includes(request.nextUrl.pathname);

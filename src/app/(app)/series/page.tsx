@@ -23,8 +23,8 @@ export default async function SeriesPage() {
   const supabase = await createClient();
   // `getClaims()` verifies the JWT locally (ES256 + cached JWKS): no Auth
   // server round-trip on the app's launch page.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims.sub;
+  const { data, error } = await supabase.auth.getClaims();
+  const userId = error ? undefined : data?.claims.sub;
 
   if (!userId) {
     redirect('/login');
