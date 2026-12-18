@@ -77,7 +77,9 @@ async function promoteWatchlistToWatching(
 
 /**
  * Adds a TV series to the current user's tracking list with status
- * `watching`, and upserts its TMDB metadata into the shared `series_cache`.
+ * `watchlist`, and upserts its TMDB metadata into the shared `series_cache`.
+ * The series moves to `watching` when its first episode or season is marked
+ * watched (see `promoteWatchlistToWatching`).
  *
  * The cache row is written with the service-role client because cache tables
  * are read-only for authenticated users under RLS. Duplicate adds are a no-op:
@@ -132,7 +134,7 @@ export async function addSeries(tmdbId: number): Promise<AddSeriesResult> {
   }
 
   const { error: trackError } = await supabase.from('user_series').upsert(
-    { user_id: user.id, tmdb_id: details.id, status: 'watching' },
+    { user_id: user.id, tmdb_id: details.id, status: 'watchlist' },
     { onConflict: 'user_id,tmdb_id', ignoreDuplicates: true },
   );
 
