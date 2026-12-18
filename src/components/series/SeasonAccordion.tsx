@@ -14,6 +14,8 @@ interface SeasonAccordionProps {
   watchedCount: number;
   totalCount: number;
   episodes: EpisodeWithStatus[];
+  /** Unwatched episodes in all earlier seasons. */
+  unwatchedBeforeSeason: number;
   defaultOpen: boolean;
 }
 
@@ -69,6 +71,7 @@ export function SeasonAccordion({
   watchedCount,
   totalCount,
   episodes,
+  unwatchedBeforeSeason,
   defaultOpen,
 }: SeasonAccordionProps) {
   const router = useRouter();
@@ -76,6 +79,14 @@ export function SeasonAccordion({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const complete = totalCount > 0 && watchedCount === totalCount;
+
+  // Running count of unwatched episodes before each episode of this season.
+  let unwatchedSoFar = unwatchedBeforeSeason;
+  const unwatchedBefore = episodes.map((episode) => {
+    const count = unwatchedSoFar;
+    if (!episode.watched) unwatchedSoFar += 1;
+    return count;
+  });
 
   function runSeasonToggle() {
     startTransition(async () => {
@@ -130,7 +141,7 @@ export function SeasonAccordion({
 
       {open ? (
         <div className="border-t border-separator">
-          {episodes.map((episode) => (
+          {episodes.map((episode, index) => (
             <EpisodeRow
               key={episode.episodeNumber}
               tmdbSeriesId={tmdbSeriesId}
@@ -139,6 +150,7 @@ export function SeasonAccordion({
               name={episode.name}
               airDate={episode.airDate}
               watched={episode.watched}
+              unwatchedBeforeCount={unwatchedBefore[index]}
             />
           ))}
           <button

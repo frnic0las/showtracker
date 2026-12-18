@@ -8,6 +8,8 @@ interface EpisodeRowProps {
   name: string | null;
   airDate: string | null;
   watched: boolean;
+  /** Unwatched episodes before this one in the series, for the mark-previous prompt. */
+  unwatchedBeforeCount: number;
 }
 
 /**
@@ -23,6 +25,7 @@ export function EpisodeRow({
   name,
   airDate,
   watched,
+  unwatchedBeforeCount,
 }: EpisodeRowProps) {
   const air = formatEpisodeAirDate(airDate);
 
@@ -49,6 +52,7 @@ export function EpisodeRow({
         episodeNumber={episodeNumber}
         watched={watched}
         airDate={airDate}
+        unwatchedBeforeCount={unwatchedBeforeCount}
       />
     </div>
   );

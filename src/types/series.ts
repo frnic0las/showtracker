@@ -88,6 +88,11 @@ export type RemoveSeriesResult = { ok: true } | { ok: false; error: string };
 /** Result of the `markSeasonWatched` server action. */
 export type MarkSeasonWatchedResult = { ok: true; marked: number } | { ok: false; error: string };
 
+/** Result of the `markEpisodesWatchedThrough` server action. */
+export type MarkEpisodesWatchedThroughResult =
+  | { ok: true; marked: number }
+  | { ok: false; error: string };
+
 /** Result of the `unmarkSeasonWatched` server action. */
 export type UnmarkSeasonWatchedResult =
   | { ok: true; unmarked: number }

@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { toggleEpisodeWatched } from '@/actions/series';
+import { markEpisodesWatchedThrough, toggleEpisodeWatched } from '@/actions/series';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { isFutureDate } from '@/lib/dates';
 
@@ -14,6 +14,11 @@ interface WatchToggleProps {
   watched: boolean;
   /** Episode air date; a strictly-future date confirms before marking watched. */
   airDate: string | null;
+  /**
+   * Unwatched episodes before this one in the series (earlier seasons
+   * included). When > 0, marking this episode watched offers to mark them too.
+   */
+  unwatchedBeforeCount?: number;
 }
 
 function CheckIcon() {
@@ -47,10 +52,11 @@ export function WatchToggle({
   episodeNumber,
   watched,
   airDate,
+  unwatchedBeforeCount = 0,
 }: WatchToggleProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [dialog, setDialog] = useState<'future' | 'previous' | null>(null);
   const [optimisticWatched, setOptimisticWatched] = useOptimistic(
     watched,
     (_current, next: boolean) => next,
@@ -68,16 +74,46 @@ export function WatchToggle({
     });
   }
 
-  function handleToggle() {
-    if (!optimisticWatched && isFutureDate(airDate)) {
-      setConfirmOpen(true);
-      return;
-    }
-    applyToggle(!optimisticWatched);
+  function applyMarkThrough() {
+    startTransition(async () => {
+      setOptimisticWatched(true);
+      const result = await markEpisodesWatchedThrough(tmdbSeriesId, seasonNumber, episodeNumber);
+      if (!result.ok) {
+        router.refresh();
+      }
+    });
   }
 
-  function handleConfirm() {
-    setConfirmOpen(false);
+  // Marking watched may need up to two prompts, in order: the not-aired-yet
+  // confirmation, then the offer to also mark earlier unwatched episodes.
+  function continueMarking() {
+    if (unwatchedBeforeCount > 0) {
+      setDialog('previous');
+      return;
+    }
+    setDialog(null);
+    applyToggle(true);
+  }
+
+  function handleToggle() {
+    if (optimisticWatched) {
+      applyToggle(false);
+      return;
+    }
+    if (isFutureDate(airDate)) {
+      setDialog('future');
+      return;
+    }
+    continueMarking();
+  }
+
+  function handleMarkAll() {
+    setDialog(null);
+    applyMarkThrough();
+  }
+
+  function handleMarkOnlyThis() {
+    setDialog(null);
     applyToggle(true);
   }
 
@@ -100,12 +136,26 @@ export function WatchToggle({
       </button>
 
       <ConfirmDialog
-        open={confirmOpen}
+        open={dialog === 'future'}
         title="Not aired yet"
         message="This episode hasn't aired yet. Mark it as watched anyway?"
         confirmLabel="Mark watched"
-        onConfirm={handleConfirm}
-        onCancel={() => setConfirmOpen(false)}
+        onConfirm={continueMarking}
+        onCancel={() => setDialog(null)}
+        pending={isPending}
+      />
+
+      <ConfirmDialog
+        open={dialog === 'previous'}
+        title="Mark previous episodes?"
+        message={`You haven't watched ${unwatchedBeforeCount} earlier episode${
+          unwatchedBeforeCount === 1 ? '' : 's'
+        }. Mark ${unwatchedBeforeCount === 1 ? 'it' : 'them'} as watched too?`}
+        confirmLabel="Mark all as watched"
+        alternateLabel="This episode only"
+        onConfirm={handleMarkAll}
+        onAlternate={handleMarkOnlyThis}
+        onCancel={() => setDialog(null)}
         pending={isPending}
       />
     </>

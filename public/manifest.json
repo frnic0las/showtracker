@@ -3,7 +3,7 @@
   "short_name": "ShowTracker",
   "description": "Track watched TV series and movies, episode by episode.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/series",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

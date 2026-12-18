@@ -20,12 +20,13 @@ import { createClient } from '@/lib/supabase/server';
 export const maxDuration = 60;
 
 export default async function SeriesPage() {
+  // `getClaims()` verifies the session JWT locally (see middleware), so the
+  // launch path does not pay a second Auth-server round-trip here.
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims.sub;
 
-  if (!user) {
+  if (!userId) {
     redirect('/login');
   }
 
@@ -33,8 +34,8 @@ export default async function SeriesPage() {
   const today = localTodayIsoDate(cookieStore.get(TZ_COOKIE)?.value);
 
   const [series, upcoming] = await Promise.all([
-    getUserSeriesWithProgress(user.id),
-    getUpcomingEpisodes(user.id, today),
+    getUserSeriesWithProgress(userId),
+    getUpcomingEpisodes(userId, today),
   ]);
 
   const trackedIds = series.map((item) => item.tmdbId);

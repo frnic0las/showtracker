@@ -12,6 +12,12 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * Optional third action, e.g. "This episode only". When set, the buttons
+   * stack vertically (iOS three-button alert): confirm, alternate, cancel.
+   */
+  alternateLabel?: string;
+  onAlternate?: () => void;
   /** Disables both buttons and dims the card while an action runs. */
   pending?: boolean;
   /** Renders the confirm button in `text-accent-red` for irreversible actions. */
@@ -38,6 +44,8 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   onConfirm,
   onCancel,
+  alternateLabel,
+  onAlternate,
   pending = false,
   destructive = false,
   error = null,
@@ -142,27 +150,59 @@ export function ConfirmDialog({
           <p className="mt-1 text-[13px] leading-snug text-text-primary">{message}</p>
           {error ? <p className="mt-2 text-[13px] leading-snug text-accent-red">{error}</p> : null}
         </div>
-        <div className="flex border-t border-separator">
-          <button
-            ref={cancelButtonRef}
-            type="button"
-            onClick={onCancel}
-            disabled={pending}
-            className="min-h-[44px] flex-1 text-[17px] text-accent disabled:opacity-50"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={pending}
-            className={`min-h-[44px] flex-1 border-l border-separator text-[17px] font-semibold disabled:opacity-50 ${
-              destructive ? 'text-accent-red' : 'text-accent'
-            }`}
-          >
-            {confirmLabel}
-          </button>
-        </div>
+        {alternateLabel && onAlternate ? (
+          <div className="flex flex-col border-t border-separator">
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={pending}
+              className={`min-h-[44px] text-[17px] font-semibold disabled:opacity-50 ${
+                destructive ? 'text-accent-red' : 'text-accent'
+              }`}
+            >
+              {confirmLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onAlternate}
+              disabled={pending}
+              className="min-h-[44px] border-t border-separator text-[17px] text-accent disabled:opacity-50"
+            >
+              {alternateLabel}
+            </button>
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              onClick={onCancel}
+              disabled={pending}
+              className="min-h-[44px] border-t border-separator text-[17px] text-accent disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+          </div>
+        ) : (
+          <div className="flex border-t border-separator">
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              onClick={onCancel}
+              disabled={pending}
+              className="min-h-[44px] flex-1 text-[17px] text-accent disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={pending}
+              className={`min-h-[44px] flex-1 border-l border-separator text-[17px] font-semibold disabled:opacity-50 ${
+                destructive ? 'text-accent-red' : 'text-accent'
+              }`}
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

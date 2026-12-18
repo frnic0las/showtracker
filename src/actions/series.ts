@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getSeriesDetails, TmdbApiError } from '@/lib/tmdb/client';
 import type {
   AddSeriesResult,
+  MarkEpisodesWatchedThroughResult,
   MarkSeasonWatchedResult,
   RemoveSeriesResult,
   ToggleEpisodeWatchedResult,
@@ -77,7 +78,10 @@ async function promoteWatchlistToWatching(
 
 /**
  * Adds a TV series to the current user's tracking list with status
- * `watching`, and upserts its TMDB metadata into the shared `series_cache`.
+ * `watchlist`, and upserts its TMDB metadata into the shared `series_cache`.
+ * A newly added series has no watched episode yet, so it belongs in the
+ * Watchlist; the first episode or season marked watched promotes it to
+ * `watching` (see `promoteWatchlistToWatching`).
  *
  * The cache row is written with the service-role client because cache tables
  * are read-only for authenticated users under RLS. Duplicate adds are a no-op:
@@ -132,7 +136,7 @@ export async function addSeries(tmdbId: number): Promise<AddSeriesResult> {
   }
 
   const { error: trackError } = await supabase.from('user_series').upsert(
-    { user_id: user.id, tmdb_id: details.id, status: 'watching' },
+    { user_id: user.id, tmdb_id: details.id, status: 'watchlist' },
     { onConflict: 'user_id,tmdb_id', ignoreDuplicates: true },
   );
 
@@ -300,6 +304,85 @@ export async function toggleEpisodeWatched(
   revalidatePath(`/series/${tmdbSeriesId}`);
   revalidatePath('/series');
   return { ok: true, watched: true };
+}
+
+/**
+ * Marks one episode and every cached episode before it (all earlier seasons,
+ * plus earlier episodes of the same season) as watched for the current user.
+ * Backs the "mark previous episodes too?" prompt on the episode toggle.
+ * Idempotent like `markSeasonWatched`: the upsert ignores already-watched
+ * rows, so `marked` counts only episodes that were previously unwatched.
+ */
+export async function markEpisodesWatchedThrough(
+  tmdbSeriesId: number,
+  seasonNumber: number,
+  episodeNumber: number,
+): Promise<MarkEpisodesWatchedThroughResult> {
+  if (!Number.isInteger(tmdbSeriesId) || tmdbSeriesId < 1) {
+    return { ok: false, error: 'Invalid episode.' };
+  }
+  // Season 0 (specials) is excluded from the progress model.
+  if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
+    return { ok: false, error: 'Invalid episode.' };
+  }
+  if (!Number.isInteger(episodeNumber) || episodeNumber < 1) {
+    return { ok: false, error: 'Invalid episode.' };
+  }
+
+  const guard = await requireTrackedSeries(tmdbSeriesId);
+  if (!guard.ok) {
+    return guard;
+  }
+  const { user, supabase, status } = guard;
+
+  const { data: episodes, error: episodesError } = await supabase
+    .from('episodes_cache')
+    .select('season_number, episode_number')
+    .eq('tmdb_series_id', tmdbSeriesId)
+    .gt('season_number', 0)
+    .or(
+      `season_number.lt.${seasonNumber},and(season_number.eq.${seasonNumber},episode_number.lte.${episodeNumber})`,
+    )
+    .overrideTypes<{ season_number: number; episode_number: number }[], { merge: false }>();
+
+  if (episodesError) {
+    return { ok: false, error: 'Could not load episodes. Please try again.' };
+  }
+
+  // The tapped episode is always marked, even if it is missing from the cache.
+  const keys = new Set((episodes ?? []).map((ep) => `${ep.season_number}:${ep.episode_number}`));
+  keys.add(`${seasonNumber}:${episodeNumber}`);
+
+  const rows = [...keys].map((key) => {
+    const [season, episode] = key.split(':').map(Number);
+    return {
+      user_id: user.id,
+      tmdb_series_id: tmdbSeriesId,
+      season_number: season,
+      episode_number: episode,
+    };
+  });
+
+  const { data, error } = await supabase
+    .from('user_episodes')
+    .upsert(rows, {
+      onConflict: 'user_id,tmdb_series_id,season_number,episode_number',
+      ignoreDuplicates: true,
+    })
+    .select('id');
+
+  if (error) {
+    return { ok: false, error: 'Could not mark episodes as watched. Please try again.' };
+  }
+
+  if (status === 'watchlist') {
+    await promoteWatchlistToWatching(supabase, user.id, tmdbSeriesId);
+  }
+
+  revalidatePath(`/series/${tmdbSeriesId}`);
+  revalidatePath('/series');
+
+  return { ok: true, marked: data?.length ?? 0 };
 }
 
 /**

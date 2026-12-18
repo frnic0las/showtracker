@@ -34,13 +34,23 @@ export async function middleware(request: NextRequest) {
   );
 
   // Refreshes the auth session if expired. Required for Server Components,
-  // which cannot set cookies themselves.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // which cannot set cookies themselves. `getClaims()` verifies the JWT
+  // signature locally against the project's cached JWKS (asymmetric signing
+  // keys), avoiding a round-trip to the Auth server on every request; with a
+  // legacy symmetric key it falls back to `getUser()`.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims ?? null;
 
   const publicPaths = ['/login'];
   const isPublicPath = publicPaths.includes(request.nextUrl.pathname);
+
+  // The PWA starts at `/`, whose page only redirects to `/series`. Redirecting
+  // here skips rendering that page, saving a server round-trip on every launch.
+  if (user && request.nextUrl.pathname === '/') {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = '/series';
+    return redirectWithCookies(redirectUrl, supabaseResponse);
+  }
 
   if (!user && !isPublicPath) {
     const redirectUrl = request.nextUrl.clone();

@@ -82,6 +82,17 @@ export default async function SeriesDetailPage({
     episodesBySeason.set(episode.seasonNumber, list);
   }
 
+  // Unwatched episodes in all seasons before each season, so a toggle can
+  // offer to mark earlier episodes too. `detail.seasons` is in season order.
+  const unwatchedBeforeSeason = new Map<number, number>();
+  let unwatchedSoFar = 0;
+  for (const season of detail.seasons) {
+    unwatchedBeforeSeason.set(season.seasonNumber, unwatchedSoFar);
+    unwatchedSoFar += (episodesBySeason.get(season.seasonNumber) ?? []).filter(
+      (episode) => !episode.watched,
+    ).length;
+  }
+
   return (
     <div>
       <SeriesHero
@@ -124,6 +135,7 @@ export default async function SeriesDetailPage({
             watchedCount={season.watchedCount}
             totalCount={season.totalCount}
             episodes={episodesBySeason.get(season.seasonNumber) ?? []}
+            unwatchedBeforeSeason={unwatchedBeforeSeason.get(season.seasonNumber) ?? 0}
             defaultOpen={season.seasonNumber === openSeason}
           />
         ))}
