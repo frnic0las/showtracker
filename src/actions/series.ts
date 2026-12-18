@@ -77,7 +77,9 @@ async function promoteWatchlistToWatching(
 
 /**
  * Adds a TV series to the current user's tracking list with status
- * `watching`, and upserts its TMDB metadata into the shared `series_cache`.
+ * `watchlist`, and upserts its TMDB metadata into the shared `series_cache`.
+ * The series moves to `watching` when its first episode or season is marked
+ * watched (see `promoteWatchlistToWatching`).
  *
  * The cache row is written with the service-role client because cache tables
  * are read-only for authenticated users under RLS. Duplicate adds are a no-op:
@@ -132,7 +134,7 @@ export async function addSeries(tmdbId: number): Promise<AddSeriesResult> {
   }
 
   const { error: trackError } = await supabase.from('user_series').upsert(
-    { user_id: user.id, tmdb_id: details.id, status: 'watching' },
+    { user_id: user.id, tmdb_id: details.id, status: 'watchlist' },
     { onConflict: 'user_id,tmdb_id', ignoreDuplicates: true },
   );
 
@@ -140,8 +142,10 @@ export async function addSeries(tmdbId: number): Promise<AddSeriesResult> {
     return { ok: false, error: 'Could not add series to your list. Please try again.' };
   }
 
-  // Warm `episodes_cache` now so progress and Upcoming are correct immediately,
-  // instead of only after the detail page is first opened. Best-effort: the
+  // Warm `episodes_cache` now so progress is correct immediately, instead of
+  // only after the detail page is first opened. A newly added series is in the
+  // `watchlist`, so it does not appear in Upcoming until it moves to `watching`;
+  // the warm cache means Upcoming is correct as soon as it does. Best-effort: the
   // series is already tracked, so a transient TMDB/DB hiccup here must not fail
   // the add — the on-demand refresh in `getSeriesDetailWithProgress` remains the
   // fallback that fills the cache later.
