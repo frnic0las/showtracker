@@ -34,21 +34,25 @@ export async function middleware(request: NextRequest) {
   );
 
   // Refreshes the auth session if expired. Required for Server Components,
-  // which cannot set cookies themselves.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // which cannot set cookies themselves. `getClaims()` verifies the JWT
+  // locally against the cached JWKS (the project signs with ES256), so it
+  // costs no Auth server round-trip, unlike `getUser()`.
+  const { data } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(data?.claims.sub);
 
   const publicPaths = ['/login'];
   const isPublicPath = publicPaths.includes(request.nextUrl.pathname);
 
-  if (!user && !isPublicPath) {
+  if (!isAuthenticated && !isPublicPath) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
     return redirectWithCookies(redirectUrl, supabaseResponse);
   }
 
-  if (user && isPublicPath) {
+  // Home-screen shortcuts installed before the manifest's start_url moved to
+  // /series still open `/`. Redirect here instead of rendering the
+  // redirect-only `(app)/page.tsx`, which costs a serverless render.
+  if (isAuthenticated && (isPublicPath || request.nextUrl.pathname === '/')) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/series';
     return redirectWithCookies(redirectUrl, supabaseResponse);

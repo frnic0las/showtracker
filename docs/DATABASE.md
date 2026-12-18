@@ -220,22 +220,22 @@ create index idx_episodes_cache_air_date on episodes_cache(air_date) where air_d
 -- RLS Policies
 
 -- user_series: users see and modify only their own rows
-create policy "users_own_series_select" on user_series for select using (auth.uid() = user_id);
-create policy "users_own_series_insert" on user_series for insert with check (auth.uid() = user_id);
-create policy "users_own_series_update" on user_series for update using (auth.uid() = user_id);
-create policy "users_own_series_delete" on user_series for delete using (auth.uid() = user_id);
+create policy "users_own_series_select" on user_series for select using ((select auth.uid()) = user_id);
+create policy "users_own_series_insert" on user_series for insert with check ((select auth.uid()) = user_id);
+create policy "users_own_series_update" on user_series for update using ((select auth.uid()) = user_id);
+create policy "users_own_series_delete" on user_series for delete using ((select auth.uid()) = user_id);
 
 -- user_episodes: users see and modify only their own rows
-create policy "users_own_episodes_select" on user_episodes for select using (auth.uid() = user_id);
-create policy "users_own_episodes_insert" on user_episodes for insert with check (auth.uid() = user_id);
-create policy "users_own_episodes_update" on user_episodes for update using (auth.uid() = user_id);
-create policy "users_own_episodes_delete" on user_episodes for delete using (auth.uid() = user_id);
+create policy "users_own_episodes_select" on user_episodes for select using ((select auth.uid()) = user_id);
+create policy "users_own_episodes_insert" on user_episodes for insert with check ((select auth.uid()) = user_id);
+create policy "users_own_episodes_update" on user_episodes for update using ((select auth.uid()) = user_id);
+create policy "users_own_episodes_delete" on user_episodes for delete using ((select auth.uid()) = user_id);
 
 -- user_movies: users see and modify only their own rows
-create policy "users_own_movies_select" on user_movies for select using (auth.uid() = user_id);
-create policy "users_own_movies_insert" on user_movies for insert with check (auth.uid() = user_id);
-create policy "users_own_movies_update" on user_movies for update using (auth.uid() = user_id);
-create policy "users_own_movies_delete" on user_movies for delete using (auth.uid() = user_id);
+create policy "users_own_movies_select" on user_movies for select using ((select auth.uid()) = user_id);
+create policy "users_own_movies_insert" on user_movies for insert with check ((select auth.uid()) = user_id);
+create policy "users_own_movies_update" on user_movies for update using ((select auth.uid()) = user_id);
+create policy "users_own_movies_delete" on user_movies for delete using ((select auth.uid()) = user_id);
 
 -- Cache tables: all authenticated users can read, only service role can write
 create policy "cache_series_select" on series_cache for select to authenticated using (true);

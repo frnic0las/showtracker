@@ -21,11 +21,12 @@ export const maxDuration = 60;
 
 export default async function SeriesPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // `getClaims()` verifies the JWT locally (ES256 + cached JWKS): no Auth
+  // server round-trip on the app's launch page.
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
 
-  if (!user) {
+  if (!userId) {
     redirect('/login');
   }
 
@@ -33,8 +34,8 @@ export default async function SeriesPage() {
   const today = localTodayIsoDate(cookieStore.get(TZ_COOKIE)?.value);
 
   const [series, upcoming] = await Promise.all([
-    getUserSeriesWithProgress(user.id),
-    getUpcomingEpisodes(user.id, today),
+    getUserSeriesWithProgress(userId),
+    getUpcomingEpisodes(userId, today),
   ]);
 
   const trackedIds = series.map((item) => item.tmdbId);
