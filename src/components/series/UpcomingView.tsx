@@ -49,8 +49,9 @@ function CalendarIcon({ className }: { className?: string }) {
 }
 
 /**
- * "Upcoming" sub-tab: next air dates for series in Continue watching or the Watchlist, grouped by
- * proximity (Today / Tomorrow / This week / Later) with a day countdown.
+ * "Upcoming" sub-tab: next air dates for series in Continue watching or
+ * the Watchlist, grouped by proximity (Today / Tomorrow / This week /
+ * Later) with a day countdown.
  */
 export function UpcomingView({ episodes, today }: UpcomingViewProps) {
   if (episodes.length === 0) {
