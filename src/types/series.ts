@@ -100,3 +100,6 @@ export type UnmarkSeasonWatchedResult =
 export type ToggleEpisodeWatchedResult =
   | { ok: true; watched: boolean }
   | { ok: false; error: string };
+
+/** Result of the `markEpisodeAndEarlierWatched` server action. */
+export type MarkEpisodeAndEarlierWatchedResult = { ok: true } | { ok: false; error: string };
