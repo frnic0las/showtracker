@@ -143,9 +143,9 @@ export async function addSeries(tmdbId: number): Promise<AddSeriesResult> {
   }
 
   // Warm `episodes_cache` now so progress is correct immediately, instead of
-  // only after the detail page is first opened. A newly added series is in the
-  // `watchlist`, so it does not appear in Upcoming until it moves to `watching`;
-  // the warm cache means Upcoming is correct as soon as it does. Best-effort: the
+  // only after the detail page is first opened. Upcoming includes `watchlist`
+  // series, so the warm cache also lets a newly added series' upcoming episodes
+  // (e.g. a premiere date) show up there right away. Best-effort: the
   // series is already tracked, so a transient TMDB/DB hiccup here must not fail
   // the add — the on-demand refresh in `getSeriesDetailWithProgress` remains the
   // fallback that fills the cache later.
