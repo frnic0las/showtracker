@@ -108,7 +108,7 @@ export async function getUserSeriesWithProgress(userId: string): Promise<SeriesW
   });
 }
 
-interface WatchingSeriesRow {
+interface TrackedSeriesRow {
   tmdb_id: number;
 }
 
@@ -128,8 +128,8 @@ interface EpisodeCacheWithAirDateRow {
 
 /**
  * Returns already-aired-or-upcoming episodes (from today onward) for every
- * series the user has marked as `watching`, ordered by air date ascending,
- * for the Series upcoming view.
+ * series the user has marked as `watching` or `watchlist` (`stopped` series are
+ * excluded), ordered by air date ascending, for the Series upcoming view.
  */
 export async function getUpcomingEpisodes(
   userId: string,
@@ -137,21 +137,21 @@ export async function getUpcomingEpisodes(
 ): Promise<UpcomingEpisode[]> {
   const supabase = await createClient();
 
-  const { data: watching, error: watchingError } = await supabase
+  const { data: tracked, error: trackedError } = await supabase
     .from('user_series')
     .select('tmdb_id')
     .eq('user_id', userId)
-    .eq('status', 'watching')
-    .overrideTypes<WatchingSeriesRow[], { merge: false }>();
+    .in('status', ['watching', 'watchlist'])
+    .overrideTypes<TrackedSeriesRow[], { merge: false }>();
 
-  if (watchingError) {
-    throw new Error(`Could not load your series: ${watchingError.message}`);
+  if (trackedError) {
+    throw new Error(`Could not load your series: ${trackedError.message}`);
   }
-  if (!watching || watching.length === 0) {
+  if (!tracked || tracked.length === 0) {
     return [];
   }
 
-  const tmdbIds = watching.map((row) => row.tmdb_id);
+  const tmdbIds = tracked.map((row) => row.tmdb_id);
 
   const { data: seriesCache, error: seriesCacheError } = await supabase
     .from('series_cache')
