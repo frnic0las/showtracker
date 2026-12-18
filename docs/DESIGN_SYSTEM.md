@@ -121,6 +121,19 @@ Use system font stack: `-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pr
 - Max height: 90% of viewport
 - Used for: search, episode detail, settings panels
 
+### Alert
+
+Centered iOS alert for confirmations (`ConfirmDialog` in `src/components/ui/`).
+
+- Card: `w-[270px] rounded-[14px] bg-bg-elevated/95 backdrop-blur-xl`, centered over a `bg-black/40` backdrop
+- Enter/exit: fade + scale from 95% (200ms), backdrop fades (300ms). Body scroll is locked while open
+- Title: 17px semibold. Message: 13px, `leading-snug`. Optional inline error below the message in `text-accent-red`
+- Buttons: 17px `text-accent`, 44px minimum height, `border-separator` hairlines between them. The confirm action is semibold, or `text-accent-red` when it can't be undone
+- Two-button variant (default): Cancel on the left and confirm on the right, side by side
+- Stacked three-button variant (`secondaryLabel` + `onSecondary`): full-width rows separated by `border-t border-separator`. Order from top: confirm (semibold), secondary action (regular), Cancel (regular)
+- While an action runs (`pending`), the card dims to 50% and every button is disabled
+- Focus starts on Cancel and stays inside the alert. Escape or a tap on the backdrop cancels. Focus goes back to the trigger on close
+
 ### Search Bar
 
 - iOS-style: rounded rect (10px radius), gray background, search icon left, placeholder text

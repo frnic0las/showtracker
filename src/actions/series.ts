@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getSeriesDetails, TmdbApiError } from '@/lib/tmdb/client';
 import type {
   AddSeriesResult,
+  MarkEpisodeAndEarlierWatchedResult,
   MarkSeasonWatchedResult,
   RemoveSeriesResult,
   ToggleEpisodeWatchedResult,
@@ -227,6 +228,104 @@ export async function markSeasonWatched(
   revalidatePath('/series');
 
   return { ok: true, marked: data?.length ?? 0 };
+}
+
+/** Page size for reading earlier episodes past PostgREST's response row cap. */
+const EPISODES_PAGE_SIZE = 1000;
+
+/**
+ * Marks one episode and every earlier cached episode of the series (earlier
+ * seasons included, specials excluded) as watched for the current user,
+ * whatever their air dates. Follows `markSeasonWatched`: the `user_episodes`
+ * upsert ignores conflicts on the `(user_id, tmdb_series_id, season_number,
+ * episode_number)` unique constraint, so already-watched episodes are left
+ * untouched and re-running the action is a safe no-op. The earlier episodes are
+ * read in pages because a very long series can exceed PostgREST's 1000-row cap.
+ */
+export async function markEpisodeAndEarlierWatched(
+  tmdbSeriesId: number,
+  seasonNumber: number,
+  episodeNumber: number,
+): Promise<MarkEpisodeAndEarlierWatchedResult> {
+  if (!Number.isInteger(tmdbSeriesId) || tmdbSeriesId < 1) {
+    return { ok: false, error: 'Invalid episode.' };
+  }
+  // Season 0 (specials) is excluded from the progress model.
+  if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
+    return { ok: false, error: 'Invalid episode.' };
+  }
+  if (!Number.isInteger(episodeNumber) || episodeNumber < 1) {
+    return { ok: false, error: 'Invalid episode.' };
+  }
+
+  const guard = await requireTrackedSeries(tmdbSeriesId);
+  if (!guard.ok) {
+    return guard;
+  }
+  const { user, supabase, status } = guard;
+
+  // Loop until an empty page rather than a short one: the project's `max-rows`
+  // may be lower than the page size, which would make every page look short.
+  const episodes: { season_number: number; episode_number: number }[] = [];
+  for (let from = 0; ; ) {
+    const { data: page, error: pageError } = await supabase
+      .from('episodes_cache')
+      .select('season_number, episode_number')
+      .eq('tmdb_series_id', tmdbSeriesId)
+      .gt('season_number', 0)
+      .or(
+        `season_number.lt.${seasonNumber},and(season_number.eq.${seasonNumber},episode_number.lte.${episodeNumber})`,
+      )
+      .order('season_number', { ascending: true })
+      .order('episode_number', { ascending: true })
+      .range(from, from + EPISODES_PAGE_SIZE - 1)
+      .overrideTypes<{ season_number: number; episode_number: number }[], { merge: false }>();
+
+    if (pageError) {
+      return { ok: false, error: 'Could not load earlier episodes. Please try again.' };
+    }
+    if (!page || page.length === 0) {
+      break;
+    }
+    episodes.push(...page);
+    from += page.length;
+  }
+
+  // Always include the tapped episode, even if missing from the cache, so the
+  // action never reports success without marking it (as `toggleEpisodeWatched`).
+  if (
+    !episodes.some(
+      (episode) =>
+        episode.season_number === seasonNumber && episode.episode_number === episodeNumber,
+    )
+  ) {
+    episodes.push({ season_number: seasonNumber, episode_number: episodeNumber });
+  }
+
+  const rows = episodes.map((episode) => ({
+    user_id: user.id,
+    tmdb_series_id: tmdbSeriesId,
+    season_number: episode.season_number,
+    episode_number: episode.episode_number,
+  }));
+
+  const { error } = await supabase.from('user_episodes').upsert(rows, {
+    onConflict: 'user_id,tmdb_series_id,season_number,episode_number',
+    ignoreDuplicates: true,
+  });
+
+  if (error) {
+    return { ok: false, error: 'Could not mark the episodes as watched. Please try again.' };
+  }
+
+  if (status === 'watchlist') {
+    await promoteWatchlistToWatching(supabase, user.id, tmdbSeriesId);
+  }
+
+  revalidatePath(`/series/${tmdbSeriesId}`);
+  revalidatePath('/series');
+
+  return { ok: true };
 }
 
 /**

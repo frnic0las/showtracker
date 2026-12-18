@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-interface ConfirmDialogProps {
+interface ConfirmDialogBaseProps {
   open: boolean;
   title: string;
   message: string;
@@ -20,6 +20,19 @@ interface ConfirmDialogProps {
   error?: string | null;
 }
 
+interface TwoButtonProps extends ConfirmDialogBaseProps {
+  secondaryLabel?: undefined;
+  onSecondary?: undefined;
+}
+
+interface StackedProps extends ConfirmDialogBaseProps {
+  /** Label of the middle (regular weight) action in the stacked variant. */
+  secondaryLabel: string;
+  onSecondary: () => void;
+}
+
+type ConfirmDialogProps = TwoButtonProps | StackedProps;
+
 /**
  * Centered iOS-style `alertdialog`, extracted from the confirm mode of
  * `SeriesActionSheet`: a 270px card that fades and scales in over a black/40
@@ -29,6 +42,10 @@ interface ConfirmDialogProps {
  * Focus moves to the Cancel button on open, is trapped within the dialog's
  * buttons while open, and is restored to the previously focused element on
  * close.
+ *
+ * Passing `secondaryLabel` and `onSecondary` switches to the stacked
+ * three-button variant: full-width rows in iOS order, confirm (semibold) on
+ * top, the secondary action (regular) in the middle, Cancel at the bottom.
  */
 export function ConfirmDialog({
   open,
@@ -41,6 +58,8 @@ export function ConfirmDialog({
   pending = false,
   destructive = false,
   error = null,
+  secondaryLabel,
+  onSecondary,
 }: ConfirmDialogProps) {
   const [mounted, setMounted] = useState(false);
   const [shown, setShown] = useState(false);
@@ -142,27 +161,59 @@ export function ConfirmDialog({
           <p className="mt-1 text-[13px] leading-snug text-text-primary">{message}</p>
           {error ? <p className="mt-2 text-[13px] leading-snug text-accent-red">{error}</p> : null}
         </div>
-        <div className="flex border-t border-separator">
-          <button
-            ref={cancelButtonRef}
-            type="button"
-            onClick={onCancel}
-            disabled={pending}
-            className="min-h-[44px] flex-1 text-[17px] text-accent disabled:opacity-50"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={pending}
-            className={`min-h-[44px] flex-1 border-l border-separator text-[17px] font-semibold disabled:opacity-50 ${
-              destructive ? 'text-accent-red' : 'text-accent'
-            }`}
-          >
-            {confirmLabel}
-          </button>
-        </div>
+        {secondaryLabel !== undefined ? (
+          <div className="flex flex-col">
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={pending}
+              className={`min-h-[44px] w-full border-t border-separator px-4 text-[17px] font-semibold disabled:opacity-50 ${
+                destructive ? 'text-accent-red' : 'text-accent'
+              }`}
+            >
+              {confirmLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onSecondary}
+              disabled={pending}
+              className="min-h-[44px] w-full border-t border-separator px-4 text-[17px] text-accent disabled:opacity-50"
+            >
+              {secondaryLabel}
+            </button>
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              onClick={onCancel}
+              disabled={pending}
+              className="min-h-[44px] w-full border-t border-separator px-4 text-[17px] text-accent disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+          </div>
+        ) : (
+          <div className="flex border-t border-separator">
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              onClick={onCancel}
+              disabled={pending}
+              className="min-h-[44px] flex-1 text-[17px] text-accent disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={pending}
+              className={`min-h-[44px] flex-1 border-l border-separator text-[17px] font-semibold disabled:opacity-50 ${
+                destructive ? 'text-accent-red' : 'text-accent'
+              }`}
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
