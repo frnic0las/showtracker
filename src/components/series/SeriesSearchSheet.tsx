@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { addSeries } from '@/actions/series';
 import { SearchBar } from '@/components/ui/SearchBar';
+import { updateStoredSeriesPage } from '@/lib/stored-series';
 import { posterUrl } from '@/lib/tmdb/images';
 import type { TmdbSearchResponse } from '@/lib/tmdb/types';
 import type { SeriesSearchResult } from '@/types/series';
@@ -79,6 +80,7 @@ export function SeriesSearchSheet({ trackedIds }: SeriesSearchSheetProps) {
     setPendingId(null);
 
     if (result.ok) {
+      updateStoredSeriesPage();
       setAdded((prev) => new Set(prev).add(item.tmdbId));
       // Refresh the underlying series list so the new row appears once the
       // sheet is dismissed.

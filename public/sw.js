@@ -27,6 +27,14 @@ let launchRefresh = null;
 // Pending while a refresh waits for its response headers, which is when the
 // renewed session cookies arrive.
 let sessionRenewal = null;
+// A change was made that no refresh started since then has picked up.
+let changePending = false;
+// The refreshes started by changes, until the last one is done.
+let changeRefresh = null;
+// Fetches of the Series page are numbered in the order they start, so that a
+// slow one never overwrites the result of a later one.
+let lastFetchId = 0;
+let storedFetchId = 0;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -128,9 +136,10 @@ function referencedBuildFiles(html) {
 /**
  * Stores the Series page together with every build file it references, or not
  * at all: after a deploy the old files are gone from the server, so a stored
- * page without them would be broken. Throws when nothing was stored.
+ * page without them would be broken. Throws when that is not possible. Does
+ * nothing if the page of a later fetch is already stored.
  */
-async function storeSeriesPage(cache, html) {
+async function storeSeriesPage(cache, html, fetchId) {
   if (!html.includes(SERIES_MARKER)) {
     throw new Error('Not a successfully rendered Series page');
   }
@@ -151,6 +160,11 @@ async function storeSeriesPage(cache, html) {
     }),
   );
 
+  if (fetchId < storedFetchId) {
+    return;
+  }
+  storedFetchId = fetchId;
+
   // The attribute tells the client that it is looking at the stored copy.
   await cache.put(
     SERIES_URL,
@@ -164,27 +178,33 @@ async function storeSeriesPage(cache, html) {
  * Replaces the stored Series page with the current one. Resolves to 'updated',
  * 'login' (session no longer valid) or 'failed' (the previous page is kept);
  * never rejects. Only one refresh runs at a time.
+ *
+ * `holdRequests` delays the page's own requests until the renewed session
+ * cookies arrive (see `sessionRenewal`).
  */
-function refreshSeriesPage() {
+function refreshSeriesPage({ holdRequests }) {
   if (refreshInFlight) {
     return refreshInFlight;
   }
 
   // Set up before the first await, so that no request from the page can slip
   // through ahead of the refresh.
-  let endSessionRenewal;
-  sessionRenewal = new Promise((resolve) => {
-    endSessionRenewal = () => {
-      sessionRenewal = null;
-      resolve();
-    };
-  });
+  let endSessionRenewal = () => {};
+  if (holdRequests) {
+    sessionRenewal = new Promise((resolve) => {
+      endSessionRenewal = () => {
+        sessionRenewal = null;
+        resolve();
+      };
+    });
+  }
 
   refreshInFlight = (async () => {
     try {
       // Opened before the fetch: if logout deletes the cache meanwhile, the
       // late put goes to the detached cache and nothing comes back.
       const cache = await caches.open(PAGES_CACHE);
+      const fetchId = ++lastFetchId;
       const response = await fetch(SERIES_URL, {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -200,7 +220,7 @@ function refreshSeriesPage() {
       if (!response.ok) {
         return 'failed';
       }
-      await storeSeriesPage(cache, await response.text());
+      await storeSeriesPage(cache, await response.text(), fetchId);
       return 'updated';
     } catch {
       return 'failed';
@@ -211,6 +231,28 @@ function refreshSeriesPage() {
   })();
 
   return refreshInFlight;
+}
+
+/**
+ * Updates the stored Series page after a change made in the app. A refresh
+ * already running may have read the data before the change, so another one
+ * always follows it; changes made meanwhile share that one.
+ */
+function refreshAfterChange() {
+  changePending = true;
+  changeRefresh ??= (async () => {
+    while (changePending) {
+      while (refreshInFlight) {
+        await refreshInFlight;
+      }
+      changePending = false;
+      // The change itself has just renewed the session if needed, so there is
+      // no reason to delay what the user does next.
+      await refreshSeriesPage({ holdRequests: false });
+    }
+    changeRefresh = null;
+  })();
+  return changeRefresh;
 }
 
 /**
@@ -252,7 +294,7 @@ async function handleNavigation(event, url) {
       }
       // Started here rather than by the page, so that a stored page that fails
       // to run is still replaced for the next launch.
-      launchRefresh = refreshSeriesPage();
+      launchRefresh = refreshSeriesPage({ holdRequests: true });
       event.waitUntil(launchRefresh);
       return stored;
     }
@@ -261,6 +303,7 @@ async function handleNavigation(event, url) {
   try {
     // Opened before the fetch, for the same reason as in refreshSeriesPage.
     const cache = await caches.open(PAGES_CACHE);
+    const fetchId = ++lastFetchId;
     const response = await fetch(request);
     // Only cache successful responses: a transient 500 must not be served
     // from cache the moment the user goes offline instead of the fallback.
@@ -271,7 +314,7 @@ async function handleNavigation(event, url) {
           response
             .clone()
             .text()
-            .then((html) => storeSeriesPage(cache, html))
+            .then((html) => storeSeriesPage(cache, html, fetchId))
             .catch((error) => console.warn('Series page not stored:', error)),
         );
       } else {
@@ -357,6 +400,11 @@ function carriesSession(request, url) {
 }
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'series-changed') {
+    event.waitUntil(refreshAfterChange());
+    return;
+  }
+
   const port = event.ports[0];
   if (event.data?.type !== 'refresh-series' || !port) {
     return;
@@ -364,7 +412,7 @@ self.addEventListener('message', (event) => {
 
   // The first request after a stored launch gets the result of the refresh
   // that launch started; later ones (Retry) start a new one.
-  const refresh = launchRefresh ?? refreshSeriesPage();
+  const refresh = launchRefresh ?? refreshSeriesPage({ holdRequests: true });
   launchRefresh = null;
   event.waitUntil(refresh.then((status) => port.postMessage(status)));
 });

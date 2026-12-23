@@ -6,6 +6,7 @@ import { markSeasonWatched, unmarkSeasonWatched } from '@/actions/series';
 import { EpisodeRow } from '@/components/series/EpisodeRow';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { isFutureDate } from '@/lib/dates';
+import { updateStoredSeriesPage } from '@/lib/stored-series';
 import type { EpisodeWithStatus } from '@/types/series';
 
 interface SeasonAccordionProps {
@@ -95,7 +96,9 @@ export function SeasonAccordion({
       const result = complete
         ? await unmarkSeasonWatched(tmdbSeriesId, seasonNumber)
         : await markSeasonWatched(tmdbSeriesId, seasonNumber);
-      if (!result.ok) {
+      if (result.ok) {
+        updateStoredSeriesPage();
+      } else {
         router.refresh();
       }
     });
