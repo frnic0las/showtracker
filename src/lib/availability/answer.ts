@@ -240,9 +240,20 @@ export function listStatus(
   return answer === 'free' || answer === 'included' ? 'available' : 'not_available';
 }
 
+/**
+ * A title without a stored row was never checked, unless nothing could be read
+ * at all: then every title is unknown.
+ */
+function storedStatus(availability: ListAvailability, key: string): ListStatus {
+  if (availability.hasPlatforms === null) {
+    return 'unknown';
+  }
+  return availability.statuses[key] ?? 'not_checked';
+}
+
 /** The status of a watchlist movie. */
 export function movieListStatus(availability: ListAvailability, tmdbId: number): ListStatus {
-  return availability.statuses[`${tmdbId}:0`] ?? 'unknown';
+  return storedStatus(availability, `${tmdbId}:0`);
 }
 
 /**
@@ -257,5 +268,20 @@ export function seriesListStatus(
   if (!nextEpisode) {
     return null;
   }
-  return availability.statuses[`${tmdbId}:${nextEpisode.seasonNumber}`] ?? 'unknown';
+  return storedStatus(availability, `${tmdbId}:${nextEpisode.seasonNumber}`);
+}
+
+/**
+ * What a tab says about failed checks. `allFailed` when no title of the tab got
+ * an answer; never-checked titles count as neither.
+ */
+export function summarizeListStatuses(statuses: readonly (ListStatus | null)[]): {
+  failedCount: number;
+  allFailed: boolean;
+} {
+  const failedCount = statuses.filter((status) => status === 'unknown').length;
+  const answered = statuses.some(
+    (status) => status === 'available' || status === 'not_available',
+  );
+  return { failedCount, allFailed: failedCount > 0 && !answered };
 }

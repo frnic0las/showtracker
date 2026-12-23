@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useOptimistic, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { PosterMark } from '@/components/availability/PosterMark';
 import { MovieActionSheet } from '@/components/movies/MovieActionSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { toggleMovieWatched } from '@/actions/movies';
@@ -49,7 +50,15 @@ function CheckIcon() {
  * that button keeps its own tap, and a click following a completed long press
  * (which already opened the sheet) is suppressed.
  */
-export function MovieCard({ tmdbId, title, posterPath, year, releaseDate, watched }: UserMovie) {
+export function MovieCard({
+  tmdbId,
+  title,
+  posterPath,
+  year,
+  releaseDate,
+  watched,
+  available = false,
+}: UserMovie & { available?: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [optimisticWatched, setOptimisticWatched] = useOptimistic(
@@ -145,9 +154,10 @@ export function MovieCard({ tmdbId, title, posterPath, year, releaseDate, watche
           href={`/movies/${tmdbId}`}
           prefetch={false}
           onClick={handleLinkClick}
-          aria-label={title}
+          aria-label={available ? `${title}, available to you` : title}
           className="absolute inset-0 z-[1] [-webkit-touch-callout:none]"
         />
+        {available ? <PosterMark kind="available" /> : null}
         <button
           type="button"
           data-movie-toggle

@@ -94,6 +94,8 @@ Availability in France comes from TMDB's watch providers (data: JustWatch), requ
 ### In the UI
 
 - **Detail pages** start `getWatchAvailability` without awaiting it and pass the promise to `WhereToWatch`, which waits for it in an effect. Not a Suspense boundary: after an episode is marked, a suspending refresh would keep the watched button pending while TMDB answers.
+- **Tabs** call `getListAvailability` next to the list query. A title with no stored row is `not_checked` (the background check has not reached it): no mark, not counted as a failure. `unknown` means the check failed or is older than 7 days, or nothing could be read; those are counted in the failure line.
+- **Filter** state lives in `AvailabilityFilterProvider`, in the app layout: it survives opening a title or changing the sort, and is off after switching tab or relaunching. It is not a query param, since the stored Series page is only served without one.
 - **Platform logos** on Profile come from TMDB's provider list for France (`getPlatformLogos`), cached for a day with `unstable_cache`; failures are not cached, and the names are shown without logos. The availability actions do not revalidate `/profile`, which would drop that cache.
 
 ### First fill after deployment

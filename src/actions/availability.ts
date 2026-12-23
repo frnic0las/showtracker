@@ -11,7 +11,7 @@ import type {
   SetPlatformSelectedResult,
 } from '@/types/availability';
 
-/** The Movies page runs with the default function duration, so retry stays short. */
+/** Kept short although the pages allow 60 s: the user waits on the Retry button. */
 const RETRY_START_BUDGET_MS = 4000;
 
 /**

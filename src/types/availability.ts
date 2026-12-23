@@ -48,8 +48,11 @@ export type AvailabilityTitle =
   | { mediaType: 'movie'; tmdbId: number; releaseDate: string | null }
   | { mediaType: 'tv'; tmdbId: number; seasonNumber: number; airDate: string | null };
 
-/** Availability of a title in the lists. */
-export type ListStatus = 'available' | 'not_available' | 'unknown';
+/**
+ * Availability of a title in the lists. `unknown` means the check failed or is
+ * too old; `not_checked` means the background check has not reached it yet.
+ */
+export type ListStatus = 'available' | 'not_available' | 'unknown' | 'not_checked';
 
 /** Which answer a detail page shows. */
 export type DetailAnswer =
@@ -98,7 +101,7 @@ export type DetailAvailability =
 export interface ListAvailability {
   /** Whether the user selected any platform; `null` when it could not be read. */
   hasPlatforms: boolean | null;
-  /** Keyed by `{tmdbId}:{seasonNumber}`; a missing entry means unknown. */
+  /** Keyed by `{tmdbId}:{seasonNumber}`; a missing entry means never checked. */
   statuses: Record<string, ListStatus>;
 }
 

@@ -4,13 +4,18 @@ import type { SeriesWithProgress } from '@/types/series';
 interface PosterGridProps {
   items: SeriesWithProgress[];
   variant: 'continue' | 'watchlist';
+  /** Series carrying this section's availability mark. */
+  markedIds: ReadonlySet<number>;
 }
 
 /**
  * Three-column poster grid for either the continue-watching or watchlist
- * sections, computing each card's subcaption and badge from the variant.
+ * sections, computing each card's subcaption, badge and mark from the variant:
+ * continue-watching marks what is not available, the watchlist what is.
  */
-export function PosterGrid({ items, variant }: PosterGridProps) {
+export function PosterGrid({ items, variant, markedIds }: PosterGridProps) {
+  const mark = variant === 'continue' ? 'not_available' : 'available';
+
   return (
     <div className="grid grid-cols-3 gap-x-3 gap-y-4 px-4">
       {items.map((series) => {
@@ -29,6 +34,7 @@ export function PosterGrid({ items, variant }: PosterGridProps) {
             posterPath={series.posterPath}
             subcaption={subcaption}
             badge={variant === 'continue' ? series.unwatchedCount : undefined}
+            mark={markedIds.has(series.tmdbId) ? mark : undefined}
           />
         );
       })}

@@ -1,30 +1,19 @@
+'use client';
+
 import Link from 'next/link';
+import { AvailabilityFailureLine } from '@/components/availability/AvailabilityFailureLine';
+import { FilterableWatchlist } from '@/components/availability/FilterableWatchlist';
 import { MovieCard } from '@/components/movies/MovieCard';
 import { MoviesHint } from '@/components/movies/MoviesHint';
 import { MovieSortMenu } from '@/components/movies/MovieSortMenu';
+import { movieListStatus, summarizeListStatuses } from '@/lib/availability/answer';
+import type { ListAvailability } from '@/types/availability';
 import type { MovieSort, UserMovie } from '@/types/movies';
 
 interface MoviesListProps {
   watchlist: UserMovie[];
   sort: MovieSort;
-}
-
-function MovieSection({ title, movies, sort }: { title: string; movies: UserMovie[]; sort: MovieSort }) {
-  return (
-    <section>
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 className="flex items-baseline gap-2 text-[20px] font-semibold tracking-tight text-text-primary">
-          {title} <span className="text-text-secondary">· {movies.length}</span>
-        </h2>
-        <MovieSortMenu section="watchlist" active={sort} count={movies.length} />
-      </div>
-      <div className="grid grid-cols-3 gap-x-3 gap-y-4 px-4">
-        {movies.map((movie) => (
-          <MovieCard key={movie.tmdbId} {...movie} />
-        ))}
-      </div>
-    </section>
-  );
+  availability: ListAvailability;
 }
 
 function ChevronRightIcon({ className }: { className?: string }) {
@@ -50,16 +39,42 @@ function ChevronRightIcon({ className }: { className?: string }) {
  * The Movies page body: a "Watchlist" poster grid followed by a discreet
  * "Watched" archive link. The grid is omitted when the watchlist is empty, in
  * which case a compact inline message takes its place; the page renders the
- * full-page empty state instead when the user has no movies at all.
+ * full-page empty state instead when the user has no movies at all. A Client
+ * Component because the watchlist filter renders the cards from client state.
  */
-export function MoviesList({ watchlist, sort }: MoviesListProps) {
+export function MoviesList({ watchlist, sort, availability }: MoviesListProps) {
+  const statuses = watchlist.map((movie) => ({
+    tmdbId: movie.tmdbId,
+    status: movieListStatus(availability, movie.tmdbId),
+  }));
+  const { failedCount, allFailed } = summarizeListStatuses(statuses.map((item) => item.status));
+
   return (
     <div className="pb-6">
+      <AvailabilityFailureLine failedCount={failedCount} allFailed={allFailed} />
+
       {watchlist.length > 0 ? (
-        <>
-          <MovieSection title="Watchlist" movies={watchlist} sort={sort} />
-          <MoviesHint variant="watchlist" />
-        </>
+        <FilterableWatchlist
+          tab="/movies"
+          items={watchlist}
+          availableIds={statuses
+            .filter((item) => item.status === 'available')
+            .map((item) => item.tmdbId)}
+          hasPlatforms={availability.hasPlatforms}
+          allFailed={allFailed}
+          // The unfiltered count, or the control would come and go with the filter.
+          headingAction={
+            <MovieSortMenu section="watchlist" active={sort} count={watchlist.length} />
+          }
+          hint={<MoviesHint variant="watchlist" />}
+          renderGrid={(movies, markedIds) => (
+            <div className="grid grid-cols-3 gap-x-3 gap-y-4 px-4">
+              {movies.map((movie) => (
+                <MovieCard key={movie.tmdbId} {...movie} available={markedIds.has(movie.tmdbId)} />
+              ))}
+            </div>
+          )}
+        />
       ) : (
         <div className="flex flex-col items-center gap-1 px-10 pb-2 pt-7 text-center">
           <p className="text-[17px] font-semibold text-text-primary">Your watchlist is empty</p>
