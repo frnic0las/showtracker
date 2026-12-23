@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { checkTitleAvailability } from '@/lib/availability/queries';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getMovieDetails, TmdbApiError } from '@/lib/tmdb/client';
@@ -87,6 +89,10 @@ export async function addMovie(tmdbId: number, status: MovieAddStatus): Promise<
 
   if (trackError) {
     return { ok: false, error: 'Could not add movie to your list. Please try again.' };
+  }
+
+  if (status === 'watchlist') {
+    after(() => checkTitleAvailability(supabase, 'movie', details.id));
   }
 
   revalidatePath(`/movies/${details.id}`);

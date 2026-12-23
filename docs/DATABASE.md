@@ -51,6 +51,17 @@ Tracks which movies a user has watched or wants to watch.
 | created_at   | timestamptz   | Default `now()`                                 |
 | **UNIQUE**   |              | `(user_id, tmdb_id)`                            |
 
+#### `user_platforms`
+
+The subscriptions a user selected in "My platforms". RLS: select, insert and delete on own rows.
+
+| Column       | Type         | Notes                                           |
+| ------------ | ------------ | ----------------------------------------------- |
+| user_id      | uuid FK      | → `auth.users(id)` ON DELETE CASCADE            |
+| platform     | text         | Id from `src/lib/availability/platforms.ts`, the only list of platforms |
+| created_at   | timestamptz  | Default `now()`                                 |
+| **PK**       |              | `(user_id, platform)`                           |
+
 ### Cache Tables (RLS: read for all authenticated, write via service role)
 
 #### `series_cache`
@@ -104,6 +115,23 @@ Cached TMDB movie metadata. Shared across all users.
 | last_fetched_at | timestamptz   |                                              |
 | created_at      | timestamptz   | Default `now()`                              |
 
+#### `watch_availability_cache`
+
+Where a movie, or one season of a series, can be watched in France. Shared across all users. No foreign key: untracked titles are cached too.
+
+| Column          | Type         | Notes                                        |
+| --------------- | ------------ | -------------------------------------------- |
+| media_type      | text         | `movie` or `tv`                              |
+| tmdb_id         | integer      |                                              |
+| season_number   | smallint     | `0` for movies, and only for movies          |
+| offers          | jsonb        | Null: never checked successfully. `[]`: checked, no platform listed |
+| link            | text         | TMDB "where to watch" page, when TMDB gives one |
+| checked_at      | timestamptz  | Last successful check; null exactly when `offers` is |
+| attempted_at    | timestamptz  | Last check, successful or not                |
+| **PK**          |              | `(media_type, tmdb_id, season_number)`       |
+
+Each element of `offers` is `{ providerId, name, logoPath, type, priority }`, with `type` one of `flatrate`, `free`, `ads`, `rent`, `buy`.
+
 ### Import Tables (temporary, used during TV Time import)
 
 #### `tvdb_tmdb_mapping`
@@ -116,6 +144,17 @@ Maps TVDB IDs from TV Time export to TMDB IDs. Populated during import, kept for
 | tmdb_id    | integer    | Null if no match found        |
 | media_type | text       | `tv` or `movie`              |
 | title      | text       | For debugging                 |
+
+## Functions (migration 011)
+
+Both are `security invoker`.
+
+- `get_user_watch_availability(p_user_id, p_media_type)` returns one jsonb object, `{ platforms, titles: [{ tmdb_id, season_number, checked_at, offers }] }`, for the user's watchlist movies or their series being watched or in the watchlist. A single value, so the 1000-row cap does not apply.
+- `get_due_watch_availability(p_checked_before)` returns `(media_type, tmdb_id, season_number)` for the tracked titles not successfully checked since that time, longest untried first. It covers every user with the service role, and the caller's own titles with a signed-in client.
+
+## Privileges
+
+Production's default privileges give `anon`, `authenticated` and `service_role` no select, insert, update or delete on new tables, and no execute on new functions. A migration that adds a table or a function must `grant` what it needs explicitly, as `011_watch_availability.sql` does. RLS policies are still required.
 
 ## SQL Migration
 
@@ -262,3 +301,4 @@ create trigger set_updated_at before update on user_series
 - **Movies**: refresh if `last_fetched_at` > 30 days
 - Cache refresh happens on-demand when a user views a series/movie detail
 - Cache writes use `supabase` client with service role key (bypass RLS)
+- **Watch availability**: a detail page reuses a result for 24 hours; the daily cron refreshes what is older than 20 hours; after 7 days without a successful check a title is unknown. A failed check only updates `attempted_at`, so the last known result is kept

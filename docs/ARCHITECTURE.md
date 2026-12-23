@@ -67,3 +67,28 @@ Unlike Kiroku which supports 6 languages, ShowTracker starts English-only. i18n 
 | `addMovie`            | `src/actions/movies.ts` | Add movie to watchlist or mark as watched |
 | `removeMovie`         | `src/actions/movies.ts` | Remove movie                              |
 | `toggleMovieWatched`  | `src/actions/movies.ts` | Toggle watched status                     |
+| `setPlatformSelected` | `src/actions/availability.ts` | Select or unselect a platform in "My platforms" |
+| `retryUnknownAvailability` | `src/actions/availability.ts` | Check again the user's titles whose availability is unknown |
+
+`addSeries`, `addMovie` (watchlist) and the episode mark and unmark actions also check the title's availability in the background with `after()`.
+
+### Cron
+
+Both routes require `Authorization: Bearer $CRON_SECRET` and are scheduled in `vercel.json`.
+
+| Route                            | Schedule (UTC) | Description                               |
+| -------------------------------- | -------------- | ----------------------------------------- |
+| `/api/cron/refresh-cache`        | 04:00          | Refresh stale returning series            |
+| `/api/cron/refresh-availability` | 05:00          | Check where tracked titles can be watched |
+
+## Where to watch
+
+Availability in France comes from TMDB's watch providers (data: JustWatch), requested per movie or per season, and is stored in `watch_availability_cache`. The answer is computed only in `src/lib/availability/answer.ts`, so detail pages, poster marks and the filter agree. Lists (`getListAvailability`) read the database only. Detail pages (`getWatchAvailability`) ask TMDB when the stored result is older than 24 hours. The cron keeps tracked titles up to date: watchlist movies, and the next episode's season of series being watched or in the watchlist. A run starts no new title after 50 seconds; the next one continues with the longest untried.
+
+### First fill after deployment
+
+The table starts empty. To fill it without waiting for the cron, call the route and repeat until `remaining` is `0`:
+
+```sh
+curl -H "Authorization: Bearer $CRON_SECRET" https://<deployment>/api/cron/refresh-availability
+```
