@@ -134,6 +134,14 @@ Centered iOS alert for confirmations (`ConfirmDialog` in `src/components/ui/`).
 - While an action runs (`pending`), the card dims to 50% and every button is disabled
 - Focus starts on Cancel and stays inside the alert. Escape or a tap on the backdrop cancels. Focus goes back to the trigger on close
 
+### Where to Watch Block
+
+On movie and series pages (`WhereToWatch`). Mockups and copy: `docs/mockups/issue-139/`.
+
+- Heading (series: "· Season N"), then a `bg-bg-secondary` card: answer line (36px icon disc, accent only when available; 15px semibold title; 13px text), then one row per cost tier
+- A row names up to 3 platforms; from 4 it shows 3 logos and a count and opens in place (`<details>`)
+- Under the card: "France · Data: JustWatch" and "View on TMDB". Loading: pulse bars, same height
+
 ### Stale List Notice
 
 Shown on Series when the list on screen is the copy stored on the device and it couldn't be refreshed (`StoredListRefresh`).

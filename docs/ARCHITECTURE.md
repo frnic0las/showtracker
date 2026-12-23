@@ -49,6 +49,12 @@ Unlike Kiroku which supports 6 languages, ShowTracker starts English-only. i18n 
 | `/api/tmdb/series/[id]/season/[n]` | GET | Season episodes list           |
 | `/api/tmdb/movies/[id]`        | GET    | Movie details                      |
 
+### Availability
+
+| Route               | Method | Description                                             |
+| ------------------- | ------ | ------------------------------------------------------- |
+| `/api/availability` | POST   | Ask again for one title (Retry of the detail pages). Not a Server Action: those run one at a time, so marking an episode would wait for it |
+
 ### Import
 
 | Route               | Method | Description                         |
@@ -87,6 +93,7 @@ Availability in France comes from TMDB's watch providers (data: JustWatch), requ
 
 ### In the UI
 
+- **Detail pages** start `getWatchAvailability` without awaiting it and pass the promise to `WhereToWatch`, which waits for it in an effect. Not a Suspense boundary: after an episode is marked, a suspending refresh would keep the watched button pending while TMDB answers.
 - **Platform logos** on Profile come from TMDB's provider list for France (`getPlatformLogos`), cached for a day with `unstable_cache`; failures are not cached, and the names are shown without logos. The availability actions do not revalidate `/profile`, which would drop that cache.
 
 ### First fill after deployment

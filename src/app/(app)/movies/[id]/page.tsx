@@ -1,22 +1,25 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { WhereToWatch } from '@/components/availability/WhereToWatch';
 import { CastRail } from '@/components/movies/CastRail';
 import { MovieAddActions } from '@/components/movies/MovieAddActions';
 import { MovieHero } from '@/components/movies/MovieHero';
 import { MovieStateCard } from '@/components/movies/MovieStateCard';
-import { formatTimestampDate, TZ_COOKIE } from '@/lib/dates';
+import { getWatchAvailability } from '@/lib/availability/queries';
+import { formatTimestampDate, localTodayIsoDate, TZ_COOKIE } from '@/lib/dates';
 import { formatMovieDate } from '@/lib/movies/format';
 import { getMovieDetailForUser } from '@/lib/movies/queries';
 import { createClient } from '@/lib/supabase/server';
+import type { AvailabilityTitle } from '@/types/availability';
 
 export const maxDuration = 60;
 
 /**
  * Movie detail page: backdrop hero, then the one state-dependent action block
  * (add buttons when not tracked, the watchlist/watched state card otherwise),
- * followed by Overview, Cast, and Details. Data and the page shell are a
- * Server Component; the action block is a client island. Empty data is
- * dropped, never stubbed — a section with nothing to show is not rendered. A
+ * followed by Where to watch, Overview, Cast, and Details. Data and the page
+ * shell are a Server Component; the action block is a client island. Empty data
+ * is dropped, never stubbed — a section with nothing to show is not rendered. A
  * thrown query bubbles to `error.tsx`; an unknown TMDB id renders the 404.
  */
 export default async function MovieDetailPage({
@@ -59,6 +62,18 @@ export default async function MovieDetailPage({
       : `Added ${formatTimestampDate(movie.tracking.addedAt, timeZone)}`;
   }
 
+  // Not awaited: the page never waits for the "Where to watch" block.
+  const availabilityTitle: AvailabilityTitle = {
+    mediaType: 'movie',
+    tmdbId: movie.tmdbId,
+    releaseDate: movie.releaseDate,
+  };
+  const availability = getWatchAvailability(
+    user.id,
+    availabilityTitle,
+    localTodayIsoDate(timeZone),
+  );
+
   const detailsRows: { key: string; value: string }[] = [];
   if (movie.directors.length > 0) {
     detailsRows.push({ key: 'Director', value: movie.directors.join(', ') });
@@ -93,6 +108,8 @@ export default async function MovieDetailPage({
           releaseDate={movie.releaseDate}
         />
       )}
+
+      <WhereToWatch title={availabilityTitle} availability={availability} />
 
       {movie.overview ? (
         <>
