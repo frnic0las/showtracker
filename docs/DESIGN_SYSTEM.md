@@ -134,6 +134,14 @@ Centered iOS alert for confirmations (`ConfirmDialog` in `src/components/ui/`).
 - While an action runs (`pending`), the card dims to 50% and every button is disabled
 - Focus starts on Cancel and stays inside the alert. Escape or a tap on the backdrop cancels. Focus goes back to the trigger on close
 
+### Stale List Notice
+
+Shown on Series when the list on screen is the copy stored on the device and it couldn't be refreshed (`StoredListRefresh`).
+
+- One line under the page title: "Couldn't update. This list may be out of date." in footnote (13px), secondary text
+- "Retry" button after it: accent color, 44px minimum touch target, disabled while the refresh runs
+- Nothing is shown while the automatic refresh runs; the line disappears once a refresh succeeds
+
 ### Search Bar
 
 - iOS-style: rounded rect (10px radius), gray background, search icon left, placeholder text

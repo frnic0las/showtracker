@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateSeriesStatus } from '@/actions/series';
+import { updateStoredSeriesPage } from '@/lib/stored-series';
 
 interface StoppedBannerProps {
   tmdbSeriesId: number;
@@ -51,7 +52,9 @@ export function StoppedBanner({ tmdbSeriesId, pausedLabel }: StoppedBannerProps)
     setError(null);
     startTransition(async () => {
       const result = await updateSeriesStatus(tmdbSeriesId, 'watching');
-      if (!result.ok) {
+      if (result.ok) {
+        updateStoredSeriesPage();
+      } else {
         setError(result.error);
         router.refresh();
       }

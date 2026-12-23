@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { removeSeries, updateSeriesStatus } from '@/actions/series';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { updateStoredSeriesPage } from '@/lib/stored-series';
 
 type UserStatus = 'watching' | 'stopped' | 'watchlist';
 
@@ -181,6 +182,7 @@ export function SeriesActionSheet({
         setError(result.error);
         return;
       }
+      updateStoredSeriesPage();
       setOpen(false);
     });
   }
@@ -193,6 +195,7 @@ export function SeriesActionSheet({
         setError(result.error);
         return;
       }
+      updateStoredSeriesPage();
       setConfirmOpen(false);
       router.push('/series');
     });

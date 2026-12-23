@@ -28,6 +28,8 @@ Mobile-only iOS aesthetic doesn't map well to Material UI, Mantine, or shadcn. C
 
 A PWA with `manifest.json` and a service worker lets users add the app to their home screen and get a near-native experience without App Store deployment. No push notifications needed — the calendar view handles "what's new."
 
+At launch the service worker shows the Series page stored on the device before contacting the server, then fetches the current one and the page refreshes itself in place, so server delays are not added to the launch. Changes made in the app that affect the Series page must call `updateStoredSeriesPage()` once they succeed, so the next launch starts from the current list. Every other navigation stays network-first, and stored pages are deleted whenever `/login` is shown.
+
 ## ADR-007: Episode-level tracking
 
 Users track progress at the episode level, not the series level. A series is "completed" when all episodes of a finished series are watched (computed). This matches TV Time's UX and enables the calendar "catch-up" view (episodes aired but not watched).

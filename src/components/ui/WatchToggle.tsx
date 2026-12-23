@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { markEpisodeAndEarlierWatched, toggleEpisodeWatched } from '@/actions/series';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { isFutureDate } from '@/lib/dates';
+import { updateStoredSeriesPage } from '@/lib/stored-series';
 
 interface WatchToggleProps {
   tmdbSeriesId: number;
@@ -72,7 +73,9 @@ export function WatchToggle({
     startTransition(async () => {
       setOptimisticWatched(next);
       const result = await toggleEpisodeWatched(tmdbSeriesId, seasonNumber, episodeNumber);
-      if (!result.ok) {
+      if (result.ok) {
+        updateStoredSeriesPage();
+      } else {
         // The optimistic value reverts when the transition ends (server prop is
         // unchanged); refresh to guarantee the UI matches the server.
         router.refresh();
@@ -111,6 +114,7 @@ export function WatchToggle({
     startTransition(async () => {
       const result = await markEpisodeAndEarlierWatched(tmdbSeriesId, seasonNumber, episodeNumber);
       if (result.ok) {
+        updateStoredSeriesPage();
         setEarlierOpen(false);
       } else {
         setEarlierError(result.error);
