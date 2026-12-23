@@ -13,10 +13,10 @@ wide, 375px in the last group, and scroll.
 
 **Real and sample data.** Each frame caption says which it uses. Availability for Ghosts, Kiss of the
 Dragon and Lucky Number Slevin is the data from the issue. White Meridian, Deep Winter, Copper
-Street, Blue Hour, Harbor Lights, Night Ferry, Low Orbit, The Salt Road and Paper Moons are invented
-titles with sample availability. Episode dates and counts, watchlist dates and profile figures are
-placeholders. The selected platforms are Canal+, Apple TV, HBO Max, Disney Plus and Amazon Prime
-Video, unless the frame says none.
+Street, Blue Hour, Harbor Lights, Night Ferry, Low Orbit, The Salt Road, Paper Moons, Glass Valley
+and The Long Dark are invented titles with sample availability. Episode dates and counts, watchlist
+dates and profile figures are placeholders. The selected platforms are Canal+, Apple TV, HBO Max,
+Disney Plus and Amazon Prime Video, unless the frame says none.
 
 **Logos.** Letter tiles stand in for platform logos. Production uses the logos TMDB returns.
 
@@ -28,9 +28,11 @@ Video, unless the frame says none.
 | 2 | Movie page, in the watchlist | Rent or buy only: 5 stores, opened |
 | 3 | Movie page | Available to you, included in a subscription (sample) |
 | 4 | Movie page | Availability could not be loaded |
+| 4b | Movie page, in the watchlist | Not released yet (sample) |
 | 5 | Series page, next episode in S1 | Available to you, free |
 | 6 | Series page, next episode in S4 | Not on your platforms, although S1 to S3 are free |
 | 7 | Series page, next episode in S6 | No known platform |
+| 7b | Series page, next episode not aired | Not released yet (sample) |
 | 8 | Series page, next episode in S4 | No platform chosen yet |
 | 9 | Series page | Loading |
 | 10 | Series page | Nothing left to watch: no block |
@@ -66,7 +68,7 @@ true, but it would suggest that the series can be continued.
 | Watching, or in the watchlist | Next episode's season |
 | Not tracked | Same rule, so season 1 for a series never started. The page already shows "Next up" in this case |
 | Stopped | Season of the paused episode. It helps decide whether to resume |
-| Next episode not aired yet | That episode's season, usually with "No known platform" |
+| Next episode not aired yet | That episode's season, usually with "Not released yet". See decision 4 |
 | Every episode watched | No block. An answer about a season already watched would be noise |
 
 ### 2. Cheapest way first, each platform once
@@ -77,8 +79,8 @@ where it is listed, so TF1+ is shown as free and disappears from Subscription.
 - Free and free with ads are one row, "Free". The issue counts both as free.
 - Rent and buy are one row. The key becomes "Rent" or "Buy" when every store does only that (S5). In
   a mixed list, a store that does only one says so: "Buy only" under YouTube.
-- Netflix and Netflix Standard with Ads are shown once, as Netflix, following the choices in
-  decision 5.
+- Entries covered by one choice in decision 5 are shown once, under the name of the choice: Netflix and
+  Netflix Standard with Ads as Netflix, HBO Max and HBO Max Amazon Channel as HBO Max.
 - Selected platforms come first in the Subscription row.
 - A row with up to 3 platforms shows their names. With 4 or more it shows 3 logos and a count, and
   opens on tap. Seven stores take 44px closed.
@@ -90,13 +92,30 @@ Free titles are still available to the user. Nothing is called unavailable.
 | Place | Behavior |
 | ----- | -------- |
 | Detail page, title is free | "Available to you", as usual |
-| Detail page, on subscription | Neutral "On subscription", and a "Choose your platforms" row to Profile |
+| Detail page, on subscription | Neutral "On subscription", and a "Choose your platforms" row to Profile. If none of the platforms can be selected: "Not on your platforms", without the row |
 | Detail page, rent or buy only | "Costs extra": true whatever the user subscribes to |
 | Continue watching | No marks and no legend |
 | Watchlists | Free titles keep their mark |
 | Filter | Works, matches free titles only, and says so with a link to Profile |
 
-### 4. Empty list and load failure are different states
+### 4. Not released, empty list and load failure are different states
+
+| Platforms listed | Released | Result |
+| ---------------- | -------- | ------ |
+| Yes | Yes or no | The usual answer and rows |
+| No | No | "Not released yet" (4b, 7b) |
+| No | Yes | "No known platform" (7, 11d) |
+| Could not be loaded | Yes or no | "Couldn't load availability" (4, 11f) |
+
+- **Not released, series:** the next episode airs after today, or has no air date. Migration 009 already
+  treats an episode without an air date as not released.
+- **Not released, movie:** the release date is after today, the rule behind the "Unreleased" label in
+  `MovieHero`. A movie without a release date is not covered: it says "No known platform".
+- The series text says that the next episode hasn't aired, because earlier episodes of the same season
+  may already be out. The date is not repeated: the "Next up" card shows it.
+- JustWatch is credited, as for an empty list.
+- The state exists only in the detail block. Continue watching only counts aired episodes, and a
+  watchlist title with nothing listed has no mark.
 
 - **Empty list:** "No known platform". The text says that JustWatch lists nothing and that it does not
   cover every platform. JustWatch is credited, because an empty answer is still its data.
@@ -109,7 +128,7 @@ Free titles are still available to the user. Nothing is called unavailable.
 
 ### 5. "My platforms" choices
 
-One row per subscription a person pays for. A second line removes the ambiguity where names are close.
+Seven choices, one per service. A second line removes the ambiguity where names are close.
 A choice only applies to TMDB's subscription type (`flatrate`), never to rent or buy.
 
 | Choice | TMDB entries covered | Not covered |
@@ -118,22 +137,20 @@ A choice only applies to TMDB's subscription type (`flatrate`), never to rent or
 | Apple TV | Apple TV | Apple TV Store |
 | Canal+ | Canal+ | Canal VOD |
 | Disney Plus | Disney Plus | |
-| HBO Max | HBO Max | HBO Max Amazon Channel |
-| HBO Max Amazon Channel | HBO Max Amazon Channel | HBO Max |
-| Molotov TV | Molotov TV | |
+| HBO Max | HBO Max, HBO Max Amazon Channel | |
 | Netflix | Netflix, Netflix Standard with Ads | |
-| SFR Play | SFR Play | |
-| TF1+ | TF1+ as a subscription | TF1+ as free, which always counts |
+| Paramount+ | Paramount+, Paramount Plus Premium, the Paramount+ Amazon Channel | |
 
-- Entry names come from the issue. **TMDB provider ids were not checked and must be confirmed at
-  implementation**, together with any other entry for Canal+ and Disney Plus. Match by id, not by
-  name.
-- The list holds the five current choices and every platform the issue lists as a subscription. It is
-  a short hand-written list because the grouping above cannot be derived from TMDB.
-- A platform outside the list still appears on detail pages under its TMDB name. It cannot be
-  selected, so it never makes a title available.
-- Accepted limit: a few titles may be missing from an ad-supported plan. With one choice for both
-  plans, such a title would wrongly show as available.
+- **TMDB provider ids and exact entry names were not checked and must be confirmed at implementation**,
+  in particular for Paramount+, Canal+ and Disney Plus. Match by id, not by name.
+- It is a short hand-written list, because the grouping above cannot be derived from TMDB.
+- A platform outside the list, such as Molotov TV, SFR Play or TF1+ as a subscription, still appears on
+  detail pages under its TMDB name. It cannot be selected, so it never makes a title available. TF1+ as
+  free always counts.
+- For that reason, the text under "Not on your platforms" says "other platforms", not "platforms you
+  haven't selected".
+- Accepted limit: one choice covers several plans, whose catalogs can differ. A title missing from the
+  user's own plan (with ads, or through an Amazon Channel) would wrongly show as available.
 
 ### 6. Poster marks
 
@@ -150,8 +167,8 @@ the top right.
 - The poster is not dimmed. Dimming means stopped.
 - The glyph is a screen, not a play triangle: play would promise that a tap starts the video. A check
   already means watched.
-- Open point: it is also the icon of the Series tab, so on a movie poster it could be read as "series".
-  The filter pill above the grid explains it. Confirm in review, or pick another glyph.
+- It is also the icon of the Series tab. This was reviewed and kept for both tabs: the filter pill above
+  the grid explains it.
 - The mark is not a control. A tap opens the detail page and a long press opens the action sheet,
   as anywhere on the poster. The sheet itself does not change.
 - Archives and the Upcoming view have no marks.
@@ -194,9 +211,10 @@ have no chevron. The chevron on "Rent or buy" opens the list in place. No price 
 | Free | Available to you | Season {n} is free / Free to watch |
 | Included | Available to you | Season {n} is included with Canal+ / Included with Canal+ |
 | No platform chosen, on subscription | On subscription | Choose your platforms to see if season {n} is included / Choose your platforms to see if it's included |
-| Another subscription, with or without rent or buy | Not on your platforms | Season {n} is on platforms you haven't selected / Included with platforms you haven't selected |
+| Another subscription, with or without rent or buy | Not on your platforms | Season {n} is on other platforms / Included with other platforms |
 | Rent or buy only | Costs extra | Nothing free or included is listed |
-| Empty list | No known platform | JustWatch lists nothing for season {n} in France. It may still be on a platform JustWatch doesn't cover. / JustWatch lists nothing for this movie in France. It may still be on a platform JustWatch doesn't cover. |
+| Empty list, not released | Not released yet | The next episode hasn't aired. JustWatch lists nothing for season {n} in France yet. / JustWatch lists nothing for this movie in France yet. |
+| Empty list, released | No known platform | JustWatch lists nothing for season {n} in France. It may still be on a platform JustWatch doesn't cover. / JustWatch lists nothing for this movie in France. It may still be on a platform JustWatch doesn't cover. |
 | Load failure | Couldn't load availability | It may still be available |
 
 The first matching line wins, from top to bottom. When several selected platforms include the title,
@@ -232,10 +250,9 @@ in the Free and Subscription rows. Row action: `Choose your platforms`. Failure 
 | Amazon Prime Video | With or without ads. Channels not included |
 | Apple TV | The subscription, not the Apple TV Store |
 | Canal+ | The subscription, not Canal VOD |
-| HBO Max | Subscribed directly |
-| HBO Max Amazon Channel | Paid channel inside Prime Video |
+| HBO Max | Direct subscription or Amazon Channel |
 | Netflix | With or without ads |
-| TF1+ | Paid plan. Free titles always count |
+| Paramount+ | Any plan, direct or Amazon Channel |
 | Save failure, in the sheet | Couldn't save. Try again. |
 
 ---
