@@ -186,6 +186,10 @@ export async function toggleMovieWatched(tmdbId: number): Promise<ToggleMovieRes
     return { ok: false, error: 'Could not update movie. Please try again.' };
   }
 
+  if (!nextWatched) {
+    after(() => checkTitleAvailability(supabase, 'movie', tmdbId));
+  }
+
   revalidatePath(`/movies/${tmdbId}`);
   revalidatePath('/movies');
   return { ok: true };

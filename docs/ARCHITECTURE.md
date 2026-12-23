@@ -70,7 +70,7 @@ Unlike Kiroku which supports 6 languages, ShowTracker starts English-only. i18n 
 | `setPlatformSelected` | `src/actions/availability.ts` | Select or unselect a platform in "My platforms" |
 | `retryUnknownAvailability` | `src/actions/availability.ts` | Check again the user's titles whose availability is unknown |
 
-`addSeries`, `addMovie` (watchlist) and the episode mark and unmark actions also check the title's availability in the background with `after()`.
+`addSeries`, `addMovie` (watchlist), `toggleMovieWatched` (back to the watchlist), `updateSeriesStatus` (`watching` or `watchlist`) and the episode mark and unmark actions also check the title's availability in the background with `after()`.
 
 ### Cron
 

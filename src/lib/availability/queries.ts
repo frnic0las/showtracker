@@ -181,9 +181,9 @@ export async function refreshDueAvailability(
 }
 
 /**
- * Background check of one title after it was added or its episodes were marked
- * or unmarked. Does nothing when the user's next season was checked in the last
- * 24 hours. Never throws.
+ * Background check of one title after it was added, moved back to a covered
+ * list, or its episodes were marked or unmarked. Does nothing when the movie or
+ * the user's next season was checked in the last 24 hours. Never throws.
  */
 export async function checkTitleAvailability(
   client: DatabaseClient,

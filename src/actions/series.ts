@@ -495,6 +495,10 @@ export async function updateSeriesStatus(
     return { ok: false, error: 'Could not update the series status. Please try again.' };
   }
 
+  if (status !== 'stopped') {
+    after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
+  }
+
   revalidatePath(`/series/${tmdbSeriesId}`);
   revalidatePath('/series');
 
