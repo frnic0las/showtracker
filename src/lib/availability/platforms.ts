@@ -9,7 +9,7 @@ import type { Platform, PlatformId } from '@/types/availability';
 export const PLATFORMS: readonly Platform[] = [
   { id: 'amazon_prime_video', name: 'Amazon Prime Video', providerIds: [119, 2100] },
   { id: 'apple_tv', name: 'Apple TV', providerIds: [350, 2243] },
-  { id: 'canal_plus', name: 'Canal+', providerIds: [381] },
+  { id: 'canal_plus', name: 'Canal+', providerIds: [381, 345] },
   { id: 'disney_plus', name: 'Disney Plus', providerIds: [337] },
   { id: 'hbo_max', name: 'HBO Max', providerIds: [1899, 1825] },
   { id: 'netflix', name: 'Netflix', providerIds: [8, 1796] },
