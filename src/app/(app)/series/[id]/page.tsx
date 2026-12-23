@@ -1,11 +1,16 @@
+import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { WhereToWatch } from '@/components/availability/WhereToWatch';
 import { ContinueWatchingCard } from '@/components/series/ContinueWatchingCard';
 import { SeasonAccordion } from '@/components/series/SeasonAccordion';
 import { SeriesHero } from '@/components/series/SeriesHero';
 import { StoppedBanner } from '@/components/series/StoppedBanner';
+import { getWatchAvailability } from '@/lib/availability/queries';
+import { localTodayIsoDate, TZ_COOKIE } from '@/lib/dates';
 import { formatEpisodeShort } from '@/lib/series/format';
 import { getSeriesDetailWithProgress } from '@/lib/series/queries';
 import { createClient } from '@/lib/supabase/server';
+import type { AvailabilityTitle } from '@/types/availability';
 import type { EpisodeWithStatus } from '@/types/series';
 
 function FinishedIcon() {
@@ -31,10 +36,11 @@ export const maxDuration = 60;
 
 /**
  * Series detail page: backdrop hero, a "Next up" continue-watching card (or a
- * "finished" state once every episode is watched), and one accordion per
- * season with per-episode watch toggles. Data and the page shell are a Server
- * Component; the accordions and toggles are client islands. A thrown query
- * bubbles to `error.tsx`; an unknown series id renders the 404.
+ * "finished" state once every episode is watched), where to watch the next
+ * episode's season, and one accordion per season with per-episode watch
+ * toggles. Data and the page shell are a Server Component; the accordions and
+ * toggles are client islands. A thrown query bubbles to `error.tsx`; an unknown
+ * series id renders the 404.
  */
 export default async function SeriesDetailPage({
   params,
@@ -69,6 +75,18 @@ export default async function SeriesDetailPage({
   const nextLabel = nextEpisode
     ? formatEpisodeShort(nextEpisode.seasonNumber, nextEpisode.episodeNumber)
     : undefined;
+
+  // Where to watch the next episode's season. Not awaited: neither the page nor
+  // the refresh after marking an episode waits for TMDB.
+  const availabilityTitle: AvailabilityTitle | null = nextEpisode
+    ? {
+        mediaType: 'tv',
+        tmdbId: detail.tmdbId,
+        seasonNumber: nextEpisode.seasonNumber,
+        airDate: nextEpisode.airDate,
+      }
+    : null;
+  const today = localTodayIsoDate((await cookies()).get(TZ_COOKIE)?.value);
 
   // Open the season the user is currently on (or the last season once finished)
   // so the next episode is visible without a tap.
@@ -120,6 +138,15 @@ export default async function SeriesDetailPage({
         </div>
       ) : nextEpisode ? (
         <ContinueWatchingCard tmdbSeriesId={detail.tmdbId} episode={nextEpisode} />
+      ) : null}
+
+      {availabilityTitle && nextEpisode ? (
+        // Keyed by season, so another season starts on the loading state.
+        <WhereToWatch
+          key={nextEpisode.seasonNumber}
+          title={availabilityTitle}
+          availability={getWatchAvailability(user.id, availabilityTitle, today)}
+        />
       ) : null}
 
       <h2 className="px-4 pt-4 pb-2 text-[20px] font-semibold tracking-tight text-text-primary">

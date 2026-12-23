@@ -1,12 +1,18 @@
 import Link from 'next/link';
+import { AvailabilityFailureLine } from '@/components/availability/AvailabilityFailureLine';
+import { PosterMark } from '@/components/availability/PosterMark';
 import { CenteredState } from '@/components/ui/CenteredState';
 import { PosterGrid } from '@/components/series/PosterGrid';
 import { SeriesSearch } from '@/components/series/SeriesSearch';
+import { SeriesWatchlist } from '@/components/series/SeriesWatchlist';
+import { seriesListStatus, summarizeListStatuses } from '@/lib/availability/answer';
+import type { ListAvailability } from '@/types/availability';
 import type { SeriesWithProgress } from '@/types/series';
 
 interface ToWatchViewProps {
   series: SeriesWithProgress[];
   trackedIds: number[];
+  availability: ListAvailability;
 }
 
 function TvIcon({ className }: { className?: string }) {
@@ -72,9 +78,10 @@ function ChevronRightIcon({ className }: { className?: string }) {
 /**
  * "To watch" sub-tab: continue-watching poster grid, watchlist poster grid,
  * and a discreet link to the stopped/completed archive. Renders the
- * first-run empty state when the user tracks no series at all.
+ * first-run empty state when the user tracks no series at all. Availability
+ * statuses are computed here, once, for both grids and the failure line.
  */
-export function ToWatchView({ series, trackedIds }: ToWatchViewProps) {
+export function ToWatchView({ series, trackedIds, availability }: ToWatchViewProps) {
   if (series.length === 0) {
     return (
       <CenteredState
@@ -91,8 +98,28 @@ export function ToWatchView({ series, trackedIds }: ToWatchViewProps) {
   const continueWatching = watching.filter((item) => item.unwatchedCount > 0);
   const watchlist = series.filter((item) => item.status === 'watchlist');
 
+  const withStatus = (item: SeriesWithProgress) => ({
+    tmdbId: item.tmdbId,
+    status: seriesListStatus(availability, item.tmdbId, item.nextEpisode),
+  });
+  const continueStatuses = continueWatching.map(withStatus);
+  const watchlistStatuses = watchlist.map(withStatus);
+  const { failedCount, allFailed } = summarizeListStatuses(
+    [...continueStatuses, ...watchlistStatuses].map((item) => item.status),
+  );
+  // Without any chosen platform, nothing is called unavailable.
+  const unavailableIds = new Set(
+    availability.hasPlatforms === true
+      ? continueStatuses
+          .filter((item) => item.status === 'not_available')
+          .map((item) => item.tmdbId)
+      : [],
+  );
+
   return (
     <div>
+      <AvailabilityFailureLine failedCount={failedCount} allFailed={allFailed} />
+
       {watching.length > 0 ? (
         <>
           <h2 className="px-4 pt-4 pb-2 text-[20px] font-semibold tracking-tight text-text-primary">
@@ -100,7 +127,7 @@ export function ToWatchView({ series, trackedIds }: ToWatchViewProps) {
           </h2>
 
           {continueWatching.length > 0 ? (
-            <PosterGrid items={continueWatching} variant="continue" />
+            <PosterGrid items={continueWatching} variant="continue" markedIds={unavailableIds} />
           ) : (
             <div className="flex flex-col items-center gap-2 px-10 pb-2 pt-7 text-center">
               <CheckCircleIcon className="h-10 w-10 text-accent-green" />
@@ -112,16 +139,28 @@ export function ToWatchView({ series, trackedIds }: ToWatchViewProps) {
               </p>
             </div>
           )}
+
+          {unavailableIds.size > 0 ? (
+            <p className="mx-4 mt-1 flex items-center gap-2 py-2 text-[13px] text-text-primary">
+              <PosterMark kind="not_available" inline />
+              <span>
+                Next episode not found on your platforms.{' '}
+                <span className="whitespace-nowrap text-text-secondary">Data: JustWatch</span>
+              </span>
+            </p>
+          ) : null}
         </>
       ) : null}
 
       {watchlist.length > 0 ? (
-        <>
-          <h2 className="px-4 pt-4 pb-2 text-[20px] font-semibold tracking-tight text-text-primary">
-            Watchlist <span className="font-semibold text-text-secondary">· {watchlist.length}</span>
-          </h2>
-          <PosterGrid items={watchlist} variant="watchlist" />
-        </>
+        <SeriesWatchlist
+          items={watchlist}
+          availableIds={watchlistStatuses
+            .filter((item) => item.status === 'available')
+            .map((item) => item.tmdbId)}
+          hasPlatforms={availability.hasPlatforms}
+          allFailed={allFailed}
+        />
       ) : null}
 
       <Link

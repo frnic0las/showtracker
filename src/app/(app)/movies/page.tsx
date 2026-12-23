@@ -2,9 +2,13 @@ import { redirect } from 'next/navigation';
 import { MoviesList } from '@/components/movies/MoviesList';
 import { MoviesSearch } from '@/components/movies/MoviesSearch';
 import { CenteredState } from '@/components/ui/CenteredState';
+import { getListAvailability } from '@/lib/availability/queries';
 import { getUserMovies } from '@/lib/movies/queries';
 import { createClient } from '@/lib/supabase/server';
 import { parseMovieSort } from '@/types/movies';
+
+// The availability Retry action runs within this route's function budget.
+export const maxDuration = 60;
 
 function MoviesIcon() {
   return (
@@ -42,7 +46,10 @@ export default async function MoviesPage({
   }
 
   const sort = parseMovieSort((await searchParams).sort);
-  const { watched, watchlist } = await getUserMovies(user.id, { watchlist: sort });
+  const [{ watched, watchlist }, availability] = await Promise.all([
+    getUserMovies(user.id, { watchlist: sort }),
+    getListAvailability(user.id, 'movie'),
+  ]);
   const movieIds = [...watched, ...watchlist].map((movie) => movie.tmdbId);
 
   return (
@@ -61,7 +68,7 @@ export default async function MoviesPage({
           <MoviesSearch addedIds={movieIds} variant="cta" />
         </CenteredState>
       ) : (
-        <MoviesList watchlist={watchlist} sort={sort} />
+        <MoviesList watchlist={watchlist} sort={sort} availability={availability} />
       )}
     </div>
   );

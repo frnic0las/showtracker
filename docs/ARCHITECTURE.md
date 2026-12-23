@@ -49,6 +49,12 @@ Unlike Kiroku which supports 6 languages, ShowTracker starts English-only. i18n 
 | `/api/tmdb/series/[id]/season/[n]` | GET | Season episodes list           |
 | `/api/tmdb/movies/[id]`        | GET    | Movie details                      |
 
+### Availability
+
+| Route               | Method | Description                                             |
+| ------------------- | ------ | ------------------------------------------------------- |
+| `/api/availability` | POST   | Ask again for one title (Retry of the detail pages). Not a Server Action: those run one at a time, so marking an episode would wait for it |
+
 ### Import
 
 | Route               | Method | Description                         |
@@ -84,6 +90,13 @@ Both routes require `Authorization: Bearer $CRON_SECRET` and are scheduled in `v
 ## Where to watch
 
 Availability in France comes from TMDB's watch providers (data: JustWatch), requested per movie or per season, and is stored in `watch_availability_cache`. The answer is computed only in `src/lib/availability/answer.ts`, so detail pages, poster marks and the filter agree. Lists (`getListAvailability`) read the database only. Detail pages (`getWatchAvailability`) ask TMDB when the stored result is older than 24 hours. The cron keeps tracked titles up to date: watchlist movies, and the next episode's season of series being watched or in the watchlist. A run starts no new title after 50 seconds; the next one continues with the longest untried.
+
+### In the UI
+
+- **Detail pages** start `getWatchAvailability` without awaiting it and pass the promise to `WhereToWatch`, which waits for it in an effect. Not a Suspense boundary: after an episode is marked, a suspending refresh would keep the watched button pending while TMDB answers.
+- **Tabs** call `getListAvailability` next to the list query. A title with no stored row is `not_checked` (the background check has not reached it): no mark, not counted as a failure. `unknown` means the check failed or is older than 7 days, or nothing could be read; those are counted in the failure line.
+- **Filter** state lives in `AvailabilityFilterProvider`, in the app layout: it survives opening a title or changing the sort, and is off after switching tab or relaunching. It is not a query param, since the stored Series page is only served without one.
+- **Platform logos** on Profile come from TMDB's provider list for France (`getPlatformLogos`), cached for a day with `unstable_cache`; failures are not cached, and the names are shown without logos. The availability actions do not revalidate `/profile`, which would drop that cache.
 
 ### First fill after deployment
 

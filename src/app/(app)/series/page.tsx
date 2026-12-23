@@ -6,6 +6,7 @@ import { SeriesTabs } from '@/components/series/SeriesTabs';
 import { StoredListRefresh } from '@/components/series/StoredListRefresh';
 import { ToWatchView } from '@/components/series/ToWatchView';
 import { UpcomingView } from '@/components/series/UpcomingView';
+import { getListAvailability } from '@/lib/availability/queries';
 import { localTodayIsoDate, TZ_COOKIE } from '@/lib/dates';
 import {
   getUpcomingEpisodes,
@@ -34,9 +35,10 @@ export default async function SeriesPage() {
   const cookieStore = await cookies();
   const today = localTodayIsoDate(cookieStore.get(TZ_COOKIE)?.value);
 
-  const [series, upcoming] = await Promise.all([
+  const [series, upcoming, availability] = await Promise.all([
     getUserSeriesWithProgress(userId),
     getUpcomingEpisodes(userId, today),
+    getListAvailability(userId, 'tv'),
   ]);
 
   const trackedIds = series.map((item) => item.tmdbId);
@@ -53,7 +55,9 @@ export default async function SeriesPage() {
       </header>
       <StoredListRefresh renderedAt={Date.now()} />
       <SeriesTabs
-        toWatch={<ToWatchView series={series} trackedIds={trackedIds} />}
+        toWatch={
+          <ToWatchView series={series} trackedIds={trackedIds} availability={availability} />
+        }
         upcoming={<UpcomingView episodes={upcoming} today={today} />}
       />
     </div>

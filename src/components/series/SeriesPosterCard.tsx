@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { PosterMark } from '@/components/availability/PosterMark';
 import { posterUrl } from '@/lib/tmdb/images';
 
 interface SeriesPosterCardProps {
@@ -11,6 +12,8 @@ interface SeriesPosterCardProps {
   badge?: number;
   /** Dims the poster to read as inactive (archive's stopped series). */
   dimmed?: boolean;
+  /** Availability mark at the bottom left of the poster. */
+  mark?: 'available' | 'not_available';
 }
 
 /**
@@ -24,6 +27,7 @@ export function SeriesPosterCard({
   subcaption,
   badge,
   dimmed = false,
+  mark,
 }: SeriesPosterCardProps) {
   const poster = posterUrl(posterPath, 'w185');
 
@@ -42,9 +46,15 @@ export function SeriesPosterCard({
             {badge}
           </span>
         ) : null}
+        {mark ? <PosterMark kind={mark} /> : null}
       </div>
       <p className="mt-2 truncate text-[13px] font-semibold text-text-primary">{title}</p>
       {subcaption ? <p className="truncate text-xs text-text-secondary">{subcaption}</p> : null}
+      {mark ? (
+        <p className="sr-only">
+          {mark === 'available' ? 'Available to you' : 'Next episode not found on your platforms'}
+        </p>
+      ) : null}
     </Link>
   );
 }

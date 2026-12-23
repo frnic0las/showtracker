@@ -134,6 +134,30 @@ Centered iOS alert for confirmations (`ConfirmDialog` in `src/components/ui/`).
 - While an action runs (`pending`), the card dims to 50% and every button is disabled
 - Focus starts on Cancel and stays inside the alert. Escape or a tap on the backdrop cancels. Focus goes back to the trigger on close
 
+### Where to Watch Block
+
+On movie and series pages (`WhereToWatch`). Mockups and copy: `docs/mockups/issue-139/`.
+
+- Heading (series: "· Season N"), then a `bg-bg-secondary` card: answer line (36px icon disc, accent only when available; 15px semibold title; 13px text), then one row per cost tier
+- A row names up to 3 platforms; from 4 it shows 3 logos and a count and opens in place (`<details>`)
+- Under the card: "France · Data: JustWatch" and "View on TMDB". Loading: pulse bars, same height
+
+### Availability Poster Marks
+
+- 24px disc at the bottom left of a poster (20px in the legend and filter pill), white glyph, `ring-white/70`
+- Available: screen on `bg-accent` (watchlists). Not available: slashed screen on `bg-black/75` (Continue watching)
+- Not a control; the state is also given in text for screen readers
+
+### Availability Filter Pill
+
+- "Available to you", under the "Watchlist" heading, with "Data: JustWatch" on the same row
+- 36px pill inside a 44px button. On: accent border and tint, plus a cross; `aria-pressed`
+- While on, marks are hidden and the heading counts the titles shown
+
+### Availability Failure Line
+
+- At the top of the list, `role="status"`: footnote (13px) primary text, then "Retry" in accent with a 44px touch target ("Checking…" and disabled while running)
+
 ### Stale List Notice
 
 Shown on Series when the list on screen is the copy stored on the device and it couldn't be refreshed (`StoredListRefresh`).

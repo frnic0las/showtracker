@@ -139,3 +139,8 @@ export interface TmdbWatchProvidersResponse {
   id: number;
   results: Record<string, TmdbCountryWatchProviders | undefined>;
 }
+
+/** Response from TMDB's `/watch/providers/tv` list. */
+export interface TmdbWatchProviderListResponse {
+  results: TmdbWatchProvider[];
+}

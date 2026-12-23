@@ -35,8 +35,9 @@ function TmdbLogo() {
 
 /**
  * TMDB Terms of Service attribution: the official logo plus the required
- * "not endorsed or certified" disclaimer. Shown at the bottom of the About
- * section on the Profile page.
+ * "not endorsed or certified" disclaimer, then the JustWatch credit for the
+ * where-to-watch data. Shown at the bottom of the About section on the Profile
+ * page.
  */
 export function TmdbAttribution() {
   return (
@@ -44,6 +45,9 @@ export function TmdbAttribution() {
       <TmdbLogo />
       <p className="text-[13px] text-text-secondary">
         This product uses the TMDB API but is not endorsed or certified by TMDB.
+      </p>
+      <p className="text-[13px] text-text-secondary">
+        Where-to-watch data is provided by JustWatch.
       </p>
     </div>
   );
