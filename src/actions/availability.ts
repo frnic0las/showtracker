@@ -14,10 +14,13 @@ import type {
 /** The Movies page runs with the default function duration, so retry stays short. */
 const RETRY_START_BUDGET_MS = 4000;
 
+/**
+ * Not `/profile`: revalidating it would also drop the cached logo list it reads,
+ * and the current page is re-rendered anyway as soon as any path is revalidated.
+ */
 function revalidateAvailabilityPages(): void {
   revalidatePath('/series');
   revalidatePath('/movies');
-  revalidatePath('/profile');
 }
 
 /**

@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import { LogoutButton } from '@/components/profile/LogoutButton';
+import { MyPlatforms } from '@/components/profile/MyPlatforms';
 import { StatsSummary } from '@/components/profile/StatsSummary';
 import { TmdbAttribution } from '@/components/profile/TmdbAttribution';
+import { getPlatformLogos, getSelectedPlatforms } from '@/lib/availability/queries';
 import { getUserStats } from '@/lib/stats/queries';
 import { createClient } from '@/lib/supabase/server';
 import pkg from '../../../../package.json';
@@ -16,7 +18,10 @@ export default async function ProfilePage() {
     redirect('/login');
   }
 
-  const stats = await getUserStats(user.id);
+  const [stats, platforms] = await Promise.all([
+    getUserStats(user.id),
+    getSelectedPlatforms(user.id),
+  ]);
 
   return (
     <div>
@@ -26,6 +31,9 @@ export default async function ProfilePage() {
 
       <div className="flex flex-col gap-6 pt-2">
         <StatsSummary stats={stats} />
+
+        {/* The logos are not awaited: the page never waits for TMDB. */}
+        <MyPlatforms selected={platforms} logos={getPlatformLogos()} />
 
         <div className="px-4">
           <h2 className="pb-2 pl-1 text-[13px] uppercase tracking-wide text-text-secondary">

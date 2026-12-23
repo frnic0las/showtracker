@@ -6,6 +6,7 @@ import type {
   TmdbSearchResponse,
   TmdbSeasonDetails,
   TmdbSeriesDetails,
+  TmdbWatchProviderListResponse,
   TmdbWatchProvidersResponse,
 } from '@/lib/tmdb/types';
 
@@ -152,4 +153,15 @@ export async function getSeasonWatchProviders(
   seasonNumber: string,
 ): Promise<TmdbWatchProvidersResponse> {
   return fetchWatchProviders(`/tv/${id}/season/${seasonNumber}/watch/providers`);
+}
+
+/** Fetches every TV provider TMDB lists for a country, with its logo. */
+export async function getTvWatchProviderList(
+  region: string,
+): Promise<TmdbWatchProviderListResponse> {
+  return tmdbFetch<TmdbWatchProviderListResponse>(
+    '/watch/providers/tv',
+    { watch_region: region },
+    WATCH_PROVIDERS_TIMEOUT_MS,
+  );
 }

@@ -85,6 +85,10 @@ Both routes require `Authorization: Bearer $CRON_SECRET` and are scheduled in `v
 
 Availability in France comes from TMDB's watch providers (data: JustWatch), requested per movie or per season, and is stored in `watch_availability_cache`. The answer is computed only in `src/lib/availability/answer.ts`, so detail pages, poster marks and the filter agree. Lists (`getListAvailability`) read the database only. Detail pages (`getWatchAvailability`) ask TMDB when the stored result is older than 24 hours. The cron keeps tracked titles up to date: watchlist movies, and the next episode's season of series being watched or in the watchlist. A run starts no new title after 50 seconds; the next one continues with the longest untried.
 
+### In the UI
+
+- **Platform logos** on Profile come from TMDB's provider list for France (`getPlatformLogos`), cached for a day with `unstable_cache`; failures are not cached, and the names are shown without logos. The availability actions do not revalidate `/profile`, which would drop that cache.
+
 ### First fill after deployment
 
 The table starts empty. To fill it without waiting for the cron, call the route and repeat until `remaining` is `0`:

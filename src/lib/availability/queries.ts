@@ -5,6 +5,7 @@
  * database; TMDB is called by detail pages, the cron and background checks.
  */
 
+import { unstable_cache } from 'next/cache';
 import {
   type CheckedAvailability,
   detailAvailability,
@@ -12,10 +13,14 @@ import {
   listStatus,
   UNKNOWN_AFTER_MS,
 } from '@/lib/availability/answer';
-import { isPlatformId } from '@/lib/availability/platforms';
+import { isPlatformId, PLATFORMS } from '@/lib/availability/platforms';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { getMovieWatchProviders, getSeasonWatchProviders } from '@/lib/tmdb/client';
+import {
+  getMovieWatchProviders,
+  getSeasonWatchProviders,
+  getTvWatchProviderList,
+} from '@/lib/tmdb/client';
 import type { TmdbCountryWatchProviders } from '@/lib/tmdb/types';
 import type {
   AvailabilityOffer,
@@ -318,5 +323,40 @@ export async function getListAvailability(
   } catch (error) {
     console.warn('Could not load availability:', error);
     return { hasPlatforms: null, statuses: {} };
+  }
+}
+
+/** Throws on failure, so that a failure is never cached. */
+const loadPlatformLogos = unstable_cache(
+  async (): Promise<Partial<Record<PlatformId, string>>> => {
+    const { results } = await getTvWatchProviderList(COUNTRY);
+    if (!results?.length) {
+      throw new Error('TMDB returned no watch providers');
+    }
+
+    const paths = new Map(results.map((provider) => [provider.provider_id, provider.logo_path]));
+    const logos: Partial<Record<PlatformId, string>> = {};
+    for (const platform of PLATFORMS) {
+      const logo = platform.providerIds.map((id) => paths.get(id)).find(Boolean);
+      if (logo) {
+        logos[platform.id] = logo;
+      }
+    }
+    return logos;
+  },
+  ['platform-logos'],
+  { revalidate: 24 * 60 * 60 },
+);
+
+/**
+ * TMDB logo paths of the "My platforms" choices. Never rejects: without them the
+ * choices are shown by name only.
+ */
+export async function getPlatformLogos(): Promise<Partial<Record<PlatformId, string>>> {
+  try {
+    return await loadPlatformLogos();
+  } catch (error) {
+    console.warn('Could not load platform logos:', error);
+    return {};
   }
 }
