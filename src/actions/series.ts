@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { checkTitleAvailability } from '@/lib/availability/queries';
 import { warmEpisodesCache } from '@/lib/series/queries';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -156,6 +158,8 @@ export async function addSeries(tmdbId: number): Promise<AddSeriesResult> {
     console.warn(`Failed to warm episodes cache for series ${details.id}:`, error);
   }
 
+  after(() => checkTitleAvailability(supabase, 'tv', details.id));
+
   revalidatePath('/series');
   return { ok: true };
 }
@@ -223,6 +227,8 @@ export async function markSeasonWatched(
   if (status === 'watchlist') {
     await promoteWatchlistToWatching(supabase, user.id, tmdbSeriesId);
   }
+
+  after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
 
   revalidatePath(`/series/${tmdbSeriesId}`);
   revalidatePath('/series');
@@ -322,6 +328,8 @@ export async function markEpisodeAndEarlierWatched(
     await promoteWatchlistToWatching(supabase, user.id, tmdbSeriesId);
   }
 
+  after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
+
   revalidatePath(`/series/${tmdbSeriesId}`);
   revalidatePath('/series');
 
@@ -374,6 +382,7 @@ export async function toggleEpisodeWatched(
   }
 
   if (deleted && deleted.length > 0) {
+    after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
     revalidatePath(`/series/${tmdbSeriesId}`);
     revalidatePath('/series');
     return { ok: true, watched: false };
@@ -399,6 +408,8 @@ export async function toggleEpisodeWatched(
   if (status === 'watchlist') {
     await promoteWatchlistToWatching(supabase, user.id, tmdbSeriesId);
   }
+
+  after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
 
   revalidatePath(`/series/${tmdbSeriesId}`);
   revalidatePath('/series');
@@ -442,6 +453,8 @@ export async function unmarkSeasonWatched(
     return { ok: false, error: 'Could not unmark season as watched. Please try again.' };
   }
 
+  after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
+
   revalidatePath(`/series/${tmdbSeriesId}`);
   revalidatePath('/series');
 
@@ -480,6 +493,10 @@ export async function updateSeriesStatus(
 
   if (error) {
     return { ok: false, error: 'Could not update the series status. Please try again.' };
+  }
+
+  if (status !== 'stopped') {
+    after(() => checkTitleAvailability(supabase, 'tv', tmdbSeriesId));
   }
 
   revalidatePath(`/series/${tmdbSeriesId}`);

@@ -6,10 +6,12 @@ import type {
   TmdbSearchResponse,
   TmdbSeasonDetails,
   TmdbSeriesDetails,
+  TmdbWatchProvidersResponse,
 } from '@/lib/tmdb/types';
 
 const TMDB_API_KEY = requireEnv(process.env.TMDB_API_KEY, 'TMDB_API_KEY');
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+const WATCH_PROVIDERS_TIMEOUT_MS = 5000;
 
 /**
  * Error thrown by `tmdbFetch` on network failures or non-2xx TMDB responses.
@@ -29,11 +31,13 @@ export class TmdbApiError extends Error {
 /**
  * Fetches a resource from the TMDB v3 API. Reads `TMDB_API_KEY` server-side
  * only — never call this from client code. Throws `TmdbApiError` on network
- * failures or non-2xx responses.
+ * failures or non-2xx responses. `timeoutMs` aborts a stalled request; an
+ * abort while the body is being read also rejects.
  */
 export async function tmdbFetch<T>(
   path: string,
   searchParams: Record<string, string> = {},
+  timeoutMs?: number,
 ): Promise<T> {
   const url = new URL(`${TMDB_BASE_URL}${path}`);
   url.searchParams.set('api_key', TMDB_API_KEY);
@@ -44,7 +48,9 @@ export async function tmdbFetch<T>(
 
   let response: Response;
   try {
-    response = await fetch(url.toString());
+    response = await fetch(url.toString(), {
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
   } catch (error) {
     throw new TmdbApiError('Failed to reach TMDB API', 0, { cause: error });
   }
@@ -120,4 +126,30 @@ export async function findByExternalId(
   source: 'tvdb_id' | 'imdb_id',
 ): Promise<TmdbFindResponse> {
   return tmdbFetch<TmdbFindResponse>(`/find/${externalId}`, { external_source: source });
+}
+
+/**
+ * Fetches a watch providers resource. A response without a `results` object is
+ * an error, so it is never mistaken for "no platform listed".
+ */
+async function fetchWatchProviders(path: string): Promise<TmdbWatchProvidersResponse> {
+  const response = await tmdbFetch<TmdbWatchProvidersResponse>(path, {}, WATCH_PROVIDERS_TIMEOUT_MS);
+  const results: unknown = response?.results;
+  if (typeof results !== 'object' || results === null || Array.isArray(results)) {
+    throw new TmdbApiError('TMDB returned no watch provider results', 200);
+  }
+  return response;
+}
+
+/** Fetches where a movie can be watched, per country. */
+export async function getMovieWatchProviders(id: string): Promise<TmdbWatchProvidersResponse> {
+  return fetchWatchProviders(`/movie/${id}/watch/providers`);
+}
+
+/** Fetches where one season of a TV show can be watched, per country. */
+export async function getSeasonWatchProviders(
+  id: string,
+  seasonNumber: string,
+): Promise<TmdbWatchProvidersResponse> {
+  return fetchWatchProviders(`/tv/${id}/season/${seasonNumber}/watch/providers`);
 }

@@ -116,3 +116,26 @@ export interface TmdbErrorResponse {
   status_code: number;
   status_message: string;
 }
+
+export interface TmdbWatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string | null;
+  display_priority: number;
+}
+
+/** One country of a watch providers response; a list is absent when empty. */
+export interface TmdbCountryWatchProviders {
+  link?: string;
+  flatrate?: TmdbWatchProvider[];
+  free?: TmdbWatchProvider[];
+  ads?: TmdbWatchProvider[];
+  rent?: TmdbWatchProvider[];
+  buy?: TmdbWatchProvider[];
+}
+
+/** Keyed by country code. A missing country means nothing is listed there. */
+export interface TmdbWatchProvidersResponse {
+  id: number;
+  results: Record<string, TmdbCountryWatchProviders | undefined>;
+}
