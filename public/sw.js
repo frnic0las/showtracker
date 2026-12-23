@@ -4,12 +4,29 @@
 // Bump VERSION on every deploy where cached assets should be invalidated.
 // The activate handler uses this to drop any caches left over from a
 // previous version, so users never get stuck on stale content.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `showtracker-shell-${VERSION}`;
 const RUNTIME_CACHE = `showtracker-runtime-${VERSION}`;
-const CURRENT_CACHES = [SHELL_CACHE, RUNTIME_CACHE];
+// All navigation HTML, apart from the static assets, so it can be deleted as a
+// whole on logout (see the /login page, which relies on the name prefix).
+const PAGES_CACHE = `showtracker-pages-${VERSION}`;
+const CURRENT_CACHES = [SHELL_CACHE, RUNTIME_CACHE, PAGES_CACHE];
 
 const OFFLINE_URL = '/offline.html';
+// Key of the stored Series page, shown immediately at launch.
+const SERIES_URL = '/series';
+// Rendered by the Series page only on success: a page that throws behind its
+// loading.tsx still answers HTTP 200.
+const SERIES_MARKER = 'data-series-list';
+const REFRESH_TIMEOUT_MS = 15000;
+
+// The refresh currently running, if any.
+let refreshInFlight = null;
+// The refresh started by the last stored launch, until the page asks for it.
+let launchRefresh = null;
+// Pending while a refresh waits for its response headers, which is when the
+// renewed session cookies arrive.
+let sessionRenewal = null;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -43,7 +60,8 @@ self.addEventListener('activate', (event) => {
  * True for requests we must never cache: same-origin API routes and any
  * call to Supabase (or another auth-bearing endpoint). These responses can
  * contain per-user, authenticated data, so caching them would risk leaking
- * data between sessions or serving stale/private content.
+ * data between sessions or serving stale/private content. (Same-origin ones
+ * may still be delayed during a refresh, see the fetch handler.)
  */
 function isBypassRequest(url) {
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
@@ -88,22 +106,181 @@ function isTmdbImage(url) {
 }
 
 /**
- * Network-first for navigations: always try to fetch the latest HTML first
- * so a fresh deploy is picked up immediately. Only fall back to the cache
- * (or the offline shell) when the network is unreachable.
+ * Returns the build files a page references. Flight data lists them without the
+ * `/_next/` prefix, and React cuts it into several inline scripts, possibly in
+ * the middle of a path, so it is reassembled first. Paths contain parentheses
+ * (route groups such as `(app)`).
  */
-async function handleNavigation(request) {
+function referencedBuildFiles(html) {
+  const flightScript =
+    /<script>self\.__next_f\.push\(\[1,("(?:\\.|[^"\\])*")\]\)<\/script>/g;
+  let flight = '';
+  const markup = html.replace(flightScript, (_, chunk) => {
+    flight += JSON.parse(chunk);
+    return '';
+  });
+  const buildFile =
+    /static\/(?:chunks|css|media)\/(?:\([^()"'\\\s]*\)|[^()"'\\\s])+/g;
+  const matches = `${markup}\n${flight}`.match(buildFile) ?? [];
+  return [...new Set(matches)].map((path) => `/_next/${path}`);
+}
+
+/**
+ * Stores the Series page together with every build file it references, or not
+ * at all: after a deploy the old files are gone from the server, so a stored
+ * page without them would be broken. Throws when nothing was stored.
+ */
+async function storeSeriesPage(cache, html) {
+  if (!html.includes(SERIES_MARKER)) {
+    throw new Error('Not a successfully rendered Series page');
+  }
+
+  const assets = await caches.open(RUNTIME_CACHE);
+  await Promise.all(
+    referencedBuildFiles(html).map(async (url) => {
+      if (await assets.match(url)) {
+        return;
+      }
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`Failed to fetch ${url}: ${response.status}`);
+      }
+      await assets.put(url, response);
+    }),
+  );
+
+  // The attribute tells the client that it is looking at the stored copy.
+  await cache.put(
+    SERIES_URL,
+    new Response(html.replace('<html ', '<html data-stored-copy '), {
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }),
+  );
+}
+
+/**
+ * Replaces the stored Series page with the current one. Resolves to 'updated',
+ * 'login' (session no longer valid) or 'failed' (the previous page is kept);
+ * never rejects. Only one refresh runs at a time.
+ */
+function refreshSeriesPage() {
+  if (refreshInFlight) {
+    return refreshInFlight;
+  }
+
+  // Set up before the first await, so that no request from the page can slip
+  // through ahead of the refresh.
+  let endSessionRenewal;
+  sessionRenewal = new Promise((resolve) => {
+    endSessionRenewal = () => {
+      sessionRenewal = null;
+      resolve();
+    };
+  });
+
+  refreshInFlight = (async () => {
+    try {
+      // Opened before the fetch: if logout deletes the cache meanwhile, the
+      // late put goes to the detached cache and nothing comes back.
+      const cache = await caches.open(PAGES_CACHE);
+      const response = await fetch(SERIES_URL, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { accept: 'text/html' },
+        signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+      });
+      endSessionRenewal();
+
+      if (new URL(response.url).pathname === '/login') {
+        await caches.delete(PAGES_CACHE);
+        return 'login';
+      }
+      if (!response.ok) {
+        return 'failed';
+      }
+      await storeSeriesPage(cache, await response.text());
+      return 'updated';
+    } catch {
+      return 'failed';
+    } finally {
+      endSessionRenewal();
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+/**
+ * True when the app is being opened (home screen, typed URL), as opposed to a
+ * reload or a navigation started by the app itself. The latter include Next's
+ * full navigation after a failed or outdated `router.refresh()`, which must get
+ * the page from the network.
+ */
+function isLaunchNavigation(request, url) {
+  const fromApp =
+    request.referrer !== '' &&
+    new URL(request.referrer).origin === self.location.origin;
+  return (
+    !fromApp &&
+    request.cache !== 'reload' &&
+    request.cache !== 'no-cache' &&
+    url.search === '' &&
+    (url.pathname === SERIES_URL || url.pathname === '/')
+  );
+}
+
+/**
+ * Stored-first for launches: the last Series page is shown immediately, so that
+ * no server delay is added to the launch, and replaced in the background.
+ * Network-first for every other navigation (and for a launch with nothing
+ * stored), so a fresh deploy is picked up immediately; the stored page (or the
+ * offline shell) is only used when the network is unreachable.
+ */
+async function handleNavigation(event, url) {
+  const { request } = event;
+
+  if (isLaunchNavigation(request, url)) {
+    const cache = await caches.open(PAGES_CACHE);
+    const stored = await cache.match(SERIES_URL);
+    if (stored) {
+      // That navigation comes back through this handler.
+      if (url.pathname === '/') {
+        return Response.redirect(SERIES_URL);
+      }
+      // Started here rather than by the page, so that a stored page that fails
+      // to run is still replaced for the next launch.
+      launchRefresh = refreshSeriesPage();
+      event.waitUntil(launchRefresh);
+      return stored;
+    }
+  }
+
   try {
+    // Opened before the fetch, for the same reason as in refreshSeriesPage.
+    const cache = await caches.open(PAGES_CACHE);
     const response = await fetch(request);
     // Only cache successful responses: a transient 500 must not be served
     // from cache the moment the user goes offline instead of the fallback.
     if (response.ok) {
-      const cache = await caches.open(RUNTIME_CACHE);
-      cache.put(request, response.clone());
+      if (url.pathname === SERIES_URL && url.search === '') {
+        // Not awaited: the page must keep streaming meanwhile.
+        event.waitUntil(
+          response
+            .clone()
+            .text()
+            .then((html) => storeSeriesPage(cache, html))
+            .catch((error) => console.warn('Series page not stored:', error)),
+        );
+      } else {
+        cache.put(request, response.clone());
+      }
     }
     return response;
   } catch {
-    const cache = await caches.open(RUNTIME_CACHE);
+    const cache = await caches.open(PAGES_CACHE);
     const cached = await cache.match(request);
     if (cached) {
       return cached;
@@ -165,15 +342,48 @@ async function handleTmdbImage(request, event) {
   return response ?? Response.error();
 }
 
+/**
+ * True for requests that reach the server with the session cookies, and could
+ * therefore renew an expired token in parallel with a refresh.
+ */
+function carriesSession(request, url) {
+  return (
+    url.origin === self.location.origin &&
+    request.mode !== 'navigate' &&
+    !isStaticAsset(url) &&
+    url.pathname !== '/_next/image' &&
+    url.pathname !== '/favicon.ico'
+  );
+}
+
+self.addEventListener('message', (event) => {
+  const port = event.ports[0];
+  if (event.data?.type !== 'refresh-series' || !port) {
+    return;
+  }
+
+  // The first request after a stored launch gets the result of the refresh
+  // that launch started; later ones (Retry) start a new one.
+  const refresh = launchRefresh ?? refreshSeriesPage();
+  launchRefresh = null;
+  event.waitUntil(refresh.then((status) => port.postMessage(status)));
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  const url = new URL(request.url);
+
+  // One token renewal per launch: hold these until the refresh has its
+  // response headers, whether it succeeds or not.
+  if (sessionRenewal && carriesSession(request, url)) {
+    event.respondWith(sessionRenewal.then(() => fetch(request)));
+    return;
+  }
 
   // Only GET requests are cacheable; let everything else hit the network.
   if (request.method !== 'GET') {
     return;
   }
-
-  const url = new URL(request.url);
 
   // Never cache API calls or Supabase traffic: it carries authenticated,
   // per-user data that must always come from the network.
@@ -182,7 +392,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request));
+    event.respondWith(handleNavigation(event, url));
     return;
   }
 
